@@ -290,10 +290,10 @@ impl RustSqlGuiApp {
 
             ui.horizontal(|ui| {
                 ui.label("Connection URI:");
-                let resp = ui.add_enabled(
-                    self.server_draft.show_plain_password,
+                let resp = ui.add(
                     egui::TextEdit::singleline(&mut self.server_draft.conn_uri)
-                        .desired_width(380.0),
+                        .hint_text("postgres://user:pass@host:5432/db?sslmode=verify-full")
+                        .desired_width(300.0),
                 );
                 if resp.changed() {
                     if let Some(parsed) = parse_connection_uri(
@@ -303,6 +303,48 @@ impl RustSqlGuiApp {
                         let show_pw = self.server_draft.show_plain_password;
                         self.server_draft = ServerFormDraft::from_server(Some(&parsed));
                         self.server_draft.show_plain_password = show_pw;
+                    }
+                }
+                if ui
+                    .add(crate::gui::theme::subtle_button(
+                        &theme,
+                        "Import Profile...",
+                    ))
+                    .on_hover_text(
+                        "Import from ~/.pgpass, pg_service.conf, DBeaver, or TablePlus JSON",
+                    )
+                    .clicked()
+                {
+                    if let Some(path) = rfd::FileDialog::new()
+                        .set_title("Import Connection Profile")
+                        .pick_file()
+                    {
+                        if let Ok(text) = std::fs::read_to_string(&path) {
+                            let fname = path
+                                .file_name()
+                                .and_then(|n| n.to_str())
+                                .unwrap_or("")
+                                .to_lowercase();
+                            let imported = if fname.ends_with(".json") {
+                                crate::core::profile_import::import_dbeaver_json(&text)
+                                    .or_else(|_| {
+                                        crate::core::profile_import::import_tableplus_json(&text)
+                                    })
+                                    .unwrap_or_default()
+                            } else if fname.contains("pg_service") || text.contains('[') {
+                                crate::core::profile_import::import_pg_service_conf(&text)
+                            } else {
+                                crate::core::profile_import::import_pgpass(&text)
+                            };
+                            if let Some(first) = imported.first() {
+                                self.server_draft = ServerFormDraft::from_server(Some(first));
+                                self.store.status = format!(
+                                    "Imported {} profile(s) from {}",
+                                    imported.len(),
+                                    path.display()
+                                );
+                            }
+                        }
                     }
                 }
             });

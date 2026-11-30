@@ -42,11 +42,35 @@ pub async fn handle_db_queries_ipc(
         }
     }
     let state = ctx.session;
+    if event == "WEB_GET_READ_ONLY" {
+        return Some(IpcResponse::success(serde_json::json!({
+            "readOnly": state.is_read_only()
+        })));
+    }
+    if event == "WEB_SET_READ_ONLY" {
+        let enabled = args.first().and_then(|v| v.as_bool()).unwrap_or(false);
+        state.set_read_only(enabled);
+        let mut db = state.db.lock().await;
+        if let Err(e) = db.set_read_only(enabled).await {
+            return Some(IpcResponse::err(e));
+        }
+        return Some(IpcResponse::success(serde_json::json!({
+            "readOnly": enabled
+        })));
+    }
     let resp = match event {
         DB_CREATE_CANCELLABLE_QUERY => {
             let database = str_arg(args, 0).unwrap_or_default();
             let query_id = args.get(1).and_then(|v| v.as_u64()).unwrap_or(1);
             let query_text = str_arg(args, 2).unwrap_or_default();
+            if state.is_read_only() {
+                let report = crate::core::safety::analyze_query_safety(&query_text, true);
+                if !report.is_read_only_safe {
+                    return Some(IpcResponse::err(
+                        "Query blocked: Read-Only mode is enabled for this Web session.",
+                    ));
+                }
+            }
             let params = match params_arg(args, 3) {
                 Ok(p) => p,
                 Err(r) => return Some(r),
@@ -79,6 +103,14 @@ pub async fn handle_db_queries_ipc(
         DB_EXECUTE_QUERY => {
             let database = str_arg(args, 0).unwrap_or_default();
             let query_text = str_arg(args, 1).unwrap_or_default();
+            if state.is_read_only() {
+                let report = crate::core::safety::analyze_query_safety(&query_text, true);
+                if !report.is_read_only_safe {
+                    return Some(IpcResponse::err(
+                        "Query blocked: Read-Only mode is enabled for this Web session.",
+                    ));
+                }
+            }
             let params = match params_arg(args, 2) {
                 Ok(p) => p,
                 Err(r) => return Some(r),

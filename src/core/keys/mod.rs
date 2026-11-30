@@ -12,8 +12,12 @@
 //! [`InMemoryKeyProvider`] exists only for tests and is only reachable through constructors
 //! whose names end in `_for_tests`. No production code path constructs it.
 
+pub mod env_keyfile;
 mod keychain;
 
+pub use env_keyfile::{
+    decode_master_key_bytes, EnvKeyProvider, KeyfileProvider, ENV_KEYFILE, ENV_MASTER_KEY,
+};
 pub use keychain::{keychain_account_for, OsKeychainProvider, KEYCHAIN_SERVICE};
 
 use rand::Rng;
@@ -68,14 +72,26 @@ pub trait KeyProvider: Send + Sync {
     fn master_key(&self) -> Result<MasterKey, KeyError>;
 }
 
-/// Returns the process-wide production key provider (the OS keychain).
+/// Returns the process-wide production key provider.
 ///
-/// The same instance is shared by every caller so the keychain is read at most once per
-/// process after it succeeds.
+/// Honors explicit headless opt-in via `RUST_SQL_MASTER_KEY` or `RUST_SQL_KEYFILE`;
+/// otherwise uses [`OsKeychainProvider`] (fail-closed if unavailable).
 pub fn system_key_provider() -> Arc<dyn KeyProvider> {
-    static PROVIDER: OnceLock<Arc<OsKeychainProvider>> = OnceLock::new();
+    static PROVIDER: OnceLock<Arc<dyn KeyProvider>> = OnceLock::new();
     PROVIDER
-        .get_or_init(|| Arc::new(OsKeychainProvider::for_current_data_dir()))
+        .get_or_init(|| {
+            if let Ok(val) = std::env::var(ENV_MASTER_KEY) {
+                if !val.trim().is_empty() {
+                    return Arc::new(EnvKeyProvider::new(val));
+                }
+            }
+            if let Ok(path) = std::env::var(ENV_KEYFILE) {
+                if !path.trim().is_empty() {
+                    return Arc::new(KeyfileProvider::new(path));
+                }
+            }
+            Arc::new(OsKeychainProvider::for_current_data_dir())
+        })
         .clone()
 }
 

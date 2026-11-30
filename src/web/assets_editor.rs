@@ -155,9 +155,71 @@ pub const RUST_SQL_WEB_EDITOR_JS: &str = r#"(function () {
     }
   }
 
+  function attachTabsAndReadOnly(editor) {
+    if (!editor || document.getElementById('rust-sql-web-tabs')) return;
+    const bar = el('div', { id: 'rust-sql-web-tabs', style: 'display:flex;gap:6px;align-items:center;margin-bottom:6px;flex-wrap:wrap' });
+    let tabs = [{ id: 1, name: 'Query 1', sql: editor.value || '' }];
+    let activeId = 1, nextId = 2;
+    let readOnly = false;
+
+    const roBtn = el('button', { type: 'button', 'data-testid': 'web-readonly-toggle' }, 'Read-Only: OFF');
+    roBtn.onclick = async () => {
+      try {
+        const res = await call('/api/ipc', 'WEB_SET_READ_ONLY', !readOnly);
+        readOnly = !!(res && res.readOnly);
+        roBtn.textContent = readOnly ? 'Read-Only: ON' : 'Read-Only: OFF';
+      } catch (_) {}
+    };
+
+    function renderTabs() {
+      bar.replaceChildren();
+      tabs.forEach((t) => {
+        const btn = el('button', {
+          type: 'button',
+          style: t.id === activeId ? 'font-weight:bold;border:1px solid #38bdf8' : ''
+        }, t.name);
+        btn.onclick = () => {
+          const cur = tabs.find((x) => x.id === activeId);
+          if (cur) cur.sql = editor.value;
+          activeId = t.id;
+          editor.value = t.sql;
+          renderTabs();
+        };
+        bar.appendChild(btn);
+        if (tabs.length > 1) {
+          const close = el('button', { type: 'button', title: 'Close tab' }, '×');
+          close.onclick = () => {
+            tabs = tabs.filter((x) => x.id !== t.id);
+            if (activeId === t.id) {
+              activeId = tabs[0].id;
+              editor.value = tabs[0].sql;
+            }
+            renderTabs();
+          };
+          bar.appendChild(close);
+        }
+      });
+      const add = el('button', { type: 'button', 'data-testid': 'web-add-tab' }, '+ Tab');
+      add.onclick = () => {
+        const cur = tabs.find((x) => x.id === activeId);
+        if (cur) cur.sql = editor.value;
+        const t = { id: nextId++, name: `Query ${nextId - 1}`, sql: '' };
+        tabs.push(t);
+        activeId = t.id;
+        editor.value = '';
+        renderTabs();
+      };
+      bar.append(add, roBtn);
+    }
+    editor.before(bar);
+    renderTabs();
+  }
+
   window.rustSqlEditor = {
     attach(db, tables) {
-      attachCompletion(db, document.getElementById('editor-box'));
+      const editor = document.getElementById('editor-box');
+      attachTabsAndReadOnly(editor);
+      attachCompletion(db, editor);
       attachImport(db, tables);
     }
   };

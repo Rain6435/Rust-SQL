@@ -17,6 +17,7 @@ pub mod import;
 pub mod keys;
 pub mod paging;
 pub mod params;
+pub mod profile_import;
 pub mod result_ops;
 pub mod safety;
 pub mod servers;

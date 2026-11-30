@@ -28,6 +28,8 @@ pub struct WebIpcState {
     pub permits: Arc<Semaphore>,
     /// Autocomplete metadata per database (cleared when the connection changes).
     pub completion: StdMutex<HashMap<String, CompletionCache>>,
+    /// Whether this Web UI session enforces Read-Only mode (AST + DB session).
+    pub read_only_mode: StdMutex<bool>,
 }
 
 /// Tables and loaded columns of one database, for autocomplete.
@@ -48,7 +50,24 @@ impl WebIpcState {
             connected_server: StdMutex::new(None),
             permits: Arc::new(Semaphore::new(max_concurrent)),
             completion: StdMutex::new(HashMap::new()),
+            read_only_mode: StdMutex::new(false),
         }
+    }
+
+    /// Returns whether Read-Only mode is enabled for this Web session.
+    pub fn is_read_only(&self) -> bool {
+        *self
+            .read_only_mode
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+    }
+
+    /// Enables or disables Read-Only mode for this Web session.
+    pub fn set_read_only(&self, enabled: bool) {
+        *self
+            .read_only_mode
+            .lock()
+            .unwrap_or_else(|e| e.into_inner()) = enabled;
     }
 
     /// The saved connection ID this session is connected to.
