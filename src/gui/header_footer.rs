@@ -16,6 +16,8 @@ impl RustSqlGuiApp {
             KeyboardShortcut::new(Modifiers::COMMAND | Modifiers::SHIFT, Key::Enter);
         let ctrl_r = KeyboardShortcut::new(Modifiers::COMMAND, Key::R);
         let ctrl_i = KeyboardShortcut::new(Modifiers::COMMAND, Key::I);
+        let ctrl_f = KeyboardShortcut::new(Modifiers::COMMAND, Key::F);
+        let ctrl_h = KeyboardShortcut::new(Modifiers::COMMAND, Key::H);
         let ctrl_s = KeyboardShortcut::new(Modifiers::COMMAND, Key::S);
         let ctrl_o = KeyboardShortcut::new(Modifiers::COMMAND, Key::O);
         let ctrl_plus = KeyboardShortcut::new(Modifiers::COMMAND, Key::Equals);
@@ -37,7 +39,9 @@ impl RustSqlGuiApp {
             }
 
             if i.key_pressed(Key::Escape) {
-                if self.preview_cell_value.is_some() {
+                if self.find_replace.open {
+                    self.find_replace.open = false;
+                } else if self.preview_cell_value.is_some() {
                     self.preview_cell_value = None;
                 } else if self.pending_safety_confirm.is_some() {
                     self.pending_safety_confirm = None;
@@ -83,6 +87,14 @@ impl RustSqlGuiApp {
                 }
                 if i.consume_shortcut(&ctrl_i) {
                     self.format_current_query();
+                }
+                if i.consume_shortcut(&ctrl_f) {
+                    self.find_replace.open = true;
+                    self.find_replace.show_replace = false;
+                }
+                if i.consume_shortcut(&ctrl_h) {
+                    self.find_replace.open = true;
+                    self.find_replace.show_replace = true;
                 }
                 if i.consume_shortcut(&ctrl_s) {
                     self.show_save_query_modal = true;

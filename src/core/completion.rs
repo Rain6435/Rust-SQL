@@ -225,6 +225,7 @@ pub fn complete(
         let table_ctx = TABLE_CONTEXT
             .iter()
             .any(|k| k.eq_ignore_ascii_case(&prev_word));
+        let cte_names = extract_cte_names(text);
         if !table_ctx {
             for (t, _) in referenced_tables(text) {
                 for c in schema.columns_of(&t) {
@@ -232,10 +233,16 @@ pub fn complete(
                 }
             }
         }
+        for cte in &cte_names {
+            push(cte, CompletionKind::Table);
+        }
         for t in &schema.tables {
             push(t, CompletionKind::Table);
         }
         if !table_ctx {
+            for f in SQL_FUNCTION_SIGNATURES {
+                push(f, CompletionKind::Keyword);
+            }
             for k in KEYWORDS {
                 push(k, CompletionKind::Keyword);
             }
@@ -247,6 +254,42 @@ pub fn complete(
         prefix,
         items,
     }
+}
+
+const SQL_FUNCTION_SIGNATURES: &[&str] = &[
+    "COUNT(*)",
+    "SUM()",
+    "AVG()",
+    "MIN()",
+    "MAX()",
+    "COALESCE()",
+    "NULLIF()",
+    "ROW_NUMBER() OVER ()",
+    "RANK() OVER ()",
+    "DATE_TRUNC()",
+    "LOWER()",
+    "UPPER()",
+    "NOW()",
+];
+
+/// Extracts Common Table Expression (CTE) names declared in `WITH [RECURSIVE] name AS (...)`.
+pub fn extract_cte_names(sql: &str) -> Vec<String> {
+    let mut out = Vec::new();
+    let re = regex::Regex::new(
+        r"(?i)(?:\bWITH(?:\s+RECURSIVE)?|,)\s+([a-zA-Z_][a-zA-Z0-9_]*)\s*(?:\([^)]*\))?\s+AS\s*\(",
+    )
+    .ok();
+    if let Some(re) = re {
+        for cap in re.captures_iter(sql) {
+            if let Some(m) = cap.get(1) {
+                let name = m.as_str().to_string();
+                if !out.iter().any(|x: &String| x.eq_ignore_ascii_case(&name)) {
+                    out.push(name);
+                }
+            }
+        }
+    }
+    out
 }
 
 #[path = "completion_apply.rs"]

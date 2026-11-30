@@ -207,6 +207,67 @@ impl RustSqlGuiApp {
             self.completion = None;
         }
 
+        let error_line = query_tab
+            .error
+            .as_deref()
+            .and_then(crate::gui::sql_highlight::extract_error_line);
+
+        if self.find_replace.open {
+            egui::Frame::new()
+                .fill(theme.bg_surface)
+                .stroke(Stroke::new(1.0, theme.border_hairline))
+                .corner_radius(CornerRadius::same(5))
+                .inner_margin(Margin::symmetric(8, 5))
+                .show(ui, |ui| {
+                    ui.horizontal(|ui| {
+                        ui.label(RichText::new("Find:").small().color(theme.text_muted));
+                        ui.add(
+                            egui::TextEdit::singleline(&mut self.find_replace.query)
+                                .desired_width(160.0),
+                        );
+                        ui.checkbox(&mut self.find_replace.case_sensitive, "Aa");
+                        ui.checkbox(&mut self.find_replace.use_regex, ".*");
+                        match self.find_replace.find_matches(&sql_text) {
+                            Ok(m) if !self.find_replace.query.is_empty() => {
+                                badge_pill(
+                                    ui,
+                                    &format!("{} matches", m.len()),
+                                    theme.accent_secondary,
+                                );
+                            }
+                            Err(e) => {
+                                ui.colored_label(theme.semantic_err, e);
+                            }
+                            _ => {}
+                        }
+                        if ui.small_button("Replace").clicked() {
+                            self.find_replace.show_replace = !self.find_replace.show_replace;
+                        }
+                        if ui.small_button("×").clicked() {
+                            self.find_replace.open = false;
+                        }
+                    });
+                    if self.find_replace.show_replace {
+                        ui.horizontal(|ui| {
+                            ui.label(RichText::new("Replace:").small().color(theme.text_muted));
+                            ui.add(
+                                egui::TextEdit::singleline(&mut self.find_replace.replacement)
+                                    .desired_width(160.0),
+                            );
+                            if ui.small_button("Replace All").clicked() {
+                                if let Ok((replaced, count)) =
+                                    self.find_replace.replace_all(&sql_text)
+                                {
+                                    sql_text = replaced;
+                                    self.store.status = format!("Replaced {count} occurrence(s)");
+                                }
+                            }
+                        });
+                    }
+                });
+            ui.add_space(4.0);
+        }
+
         let editor_stroke = if focused {
             Stroke::new(1.5, theme.accent_primary)
         } else {
@@ -214,44 +275,77 @@ impl RustSqlGuiApp {
         };
         let mut cursor = None;
         let mut selection_slice: Option<String> = None;
+        let line_count = sql_text.lines().count().max(1);
+        let font_size = self.editor_font_size;
+        let theme_for_hl = theme.clone();
         egui::Frame::new()
             .fill(theme.bg_surface)
             .stroke(editor_stroke)
             .corner_radius(CornerRadius::same(6))
             .inner_margin(Margin::same(8))
             .show(ui, |ui| {
-                let mut draw_editor = |ui: &mut egui::Ui| {
-                    let output = egui::TextEdit::multiline(&mut sql_text)
-                        .id(editor_id)
-                        .frame(egui::Frame::NONE)
-                        .code_editor()
-                        .font(FontId::monospace(self.editor_font_size))
-                        .desired_rows(8)
-                        .desired_width(if self.wrap_contents {
-                            f32::INFINITY
-                        } else {
-                            ui.available_width().max(600.0)
-                        })
-                        .hint_text(
-                            "Write your SQL query here... (Ctrl+Space: suggestions, Tab: accept)",
-                        )
-                        .show(ui);
-                    if let Some(r) = output.cursor_range {
-                        let p = r.primary.index.0;
-                        let s = r.secondary.index.0;
-                        cursor = Some(p);
-                        selection_slice =
-                            crate::core::sql_identifier::selected_sql_slice(&sql_text, p, s)
-                                .map(str::to_string);
+                ui.horizontal_top(|ui| {
+                    // Synchronized line-number gutter
+                    let gutter: String = (1..=line_count)
+                        .map(|n| format!("{n:>3}"))
+                        .collect::<Vec<_>>()
+                        .join("\n");
+                    ui.label(
+                        RichText::new(gutter)
+                            .font(FontId::monospace(font_size))
+                            .color(if error_line.is_some() {
+                                theme.semantic_warn
+                            } else {
+                                theme.text_muted
+                            }),
+                    );
+                    ui.separator();
+
+                    let mut layouter = |ui: &egui::Ui, buf: &dyn egui::TextBuffer, wrap_width: f32| {
+                        let mut job = crate::gui::sql_highlight::highlight_sql(
+                            buf.as_str(),
+                            font_size,
+                            &theme_for_hl,
+                            error_line,
+                        );
+                        job.wrap.max_width = wrap_width;
+                        ui.fonts_mut(|f| f.layout_job(job))
+                    };
+
+                    let mut draw_editor = |ui: &mut egui::Ui| {
+                        let output = egui::TextEdit::multiline(&mut sql_text)
+                            .id(editor_id)
+                            .frame(egui::Frame::NONE)
+                            .code_editor()
+                            .font(FontId::monospace(font_size))
+                            .layouter(&mut layouter)
+                            .desired_rows(8)
+                            .desired_width(if self.wrap_contents {
+                                f32::INFINITY
+                            } else {
+                                ui.available_width().max(560.0)
+                            })
+                            .hint_text(
+                                "Write your SQL query here... (Ctrl+Space: suggestions, Ctrl+F: find)",
+                            )
+                            .show(ui);
+                        if let Some(r) = output.cursor_range {
+                            let p = r.primary.index.0;
+                            let s = r.secondary.index.0;
+                            cursor = Some(p);
+                            selection_slice =
+                                crate::core::sql_identifier::selected_sql_slice(&sql_text, p, s)
+                                    .map(str::to_string);
+                        }
+                    };
+                    if self.wrap_contents {
+                        draw_editor(ui);
+                    } else {
+                        egui::ScrollArea::horizontal()
+                            .id_salt(("sql_editor_hscroll", qid))
+                            .show(ui, draw_editor);
                     }
-                };
-                if self.wrap_contents {
-                    draw_editor(ui);
-                } else {
-                    egui::ScrollArea::horizontal()
-                        .id_salt(("sql_editor_hscroll", qid))
-                        .show(ui, draw_editor);
-                }
+                });
             });
 
         if cursor.is_some() {

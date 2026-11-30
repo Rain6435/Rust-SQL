@@ -27,6 +27,7 @@ pub mod server_management;
 pub mod settings_draft;
 pub mod sidebar;
 pub mod sidebar_objects;
+pub mod sql_highlight;
 pub mod theme;
 
 pub use server_draft::ServerFormDraft;
@@ -141,6 +142,8 @@ pub struct RustSqlGuiApp {
     pub pending_close_tx_tab: Option<u64>,
     /// DBA Server Activity Monitor and Dump/Restore modal state.
     pub dba: modal_dba::DbaUiState,
+    /// SQL editor Find & Replace bar state.
+    pub find_replace: sql_highlight::FindReplaceState,
 }
 
 impl RustSqlGuiApp {
@@ -194,6 +197,7 @@ impl RustSqlGuiApp {
             editor_cursor_char: None,
             pending_close_tx_tab: None,
             dba: modal_dba::DbaUiState::default(),
+            find_replace: sql_highlight::FindReplaceState::default(),
         }
     }
 
