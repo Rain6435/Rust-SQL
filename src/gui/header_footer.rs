@@ -278,6 +278,11 @@ impl RustSqlGuiApp {
                     self.dba.show_dump_restore = true;
                     ui.close();
                 }
+                ui.separator();
+                if ui.button("AI SQL Assistant (Optional)").clicked() {
+                    self.ai_panel.open = true;
+                    ui.close();
+                }
             });
             ui.menu_button("Help", |ui| {
                 if ui.button("Check for Updates").clicked() {

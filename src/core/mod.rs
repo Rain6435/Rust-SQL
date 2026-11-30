@@ -1,6 +1,7 @@
 //! Core engine modules for configuration, cryptography, SQL parsing/formatting, safety,
 //! parameter binding, bookmarks, result operations, export, SSH tunneling, and validation.
 
+pub mod ai_assistant;
 pub mod appdb;
 pub mod bookmarks;
 pub mod completion;

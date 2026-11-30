@@ -22,6 +22,7 @@ pub mod modal_settings;
 pub mod modal_tx;
 pub mod modals_files;
 pub mod modals_tools;
+pub mod panel_ai;
 pub mod query_editor;
 pub mod query_results;
 pub mod server_draft;
@@ -153,6 +154,8 @@ pub struct RustSqlGuiApp {
     pub grid_edit: grid_edit_ui::GridEditUiState,
     /// Server-side table browsing and side-panel rich cell/row inspector state.
     pub cell_inspector: cell_inspector::CellInspectorState,
+    /// Optional, disabled-by-default AI SQL Assistant panel state.
+    pub ai_panel: panel_ai::AiPanelState,
 }
 
 impl RustSqlGuiApp {
@@ -225,6 +228,7 @@ impl RustSqlGuiApp {
             find_replace: sql_highlight::FindReplaceState::default(),
             grid_edit: grid_edit_ui::GridEditUiState::default(),
             cell_inspector: cell_inspector::CellInspectorState::default(),
+            ai_panel: panel_ai::AiPanelState::default(),
         }
     }
 
@@ -242,6 +246,7 @@ impl RustSqlGuiApp {
         self.render_close_tx_tab_modal(ctx);
         self.render_dba_modals(ctx);
         self.render_grid_edit_modals(ctx);
+        self.render_ai_assistant_modal(ctx);
     }
     /// Returns the active [`theme::AppTheme`] based on the user's dark-mode preference.
     pub fn current_theme(&self) -> theme::AppTheme {
