@@ -279,6 +279,15 @@ impl RustSqlGuiApp {
                     ui.close();
                 }
                 ui.separator();
+                if ui.button("Visual Table Designer").clicked() {
+                    self.schema_tools.show_table_designer = true;
+                    ui.close();
+                }
+                if ui.button("Schema Diff & Migration").clicked() {
+                    self.schema_tools.show_schema_diff = true;
+                    ui.close();
+                }
+                ui.separator();
                 if ui.button("AI SQL Assistant (Optional)").clicked() {
                     self.ai_panel.open = true;
                     ui.close();

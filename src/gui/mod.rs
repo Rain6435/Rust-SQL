@@ -15,6 +15,7 @@ pub mod header_footer;
 pub mod icons;
 pub mod logo;
 pub mod modal_dba;
+pub mod modal_designer;
 pub mod modal_host_keys;
 pub mod modal_import;
 pub mod modal_server;
@@ -156,6 +157,8 @@ pub struct RustSqlGuiApp {
     pub cell_inspector: cell_inspector::CellInspectorState,
     /// Optional, disabled-by-default AI SQL Assistant panel state.
     pub ai_panel: panel_ai::AiPanelState,
+    /// Visual Table Designer and Schema Diff modal state.
+    pub schema_tools: modal_designer::SchemaToolsUiState,
 }
 
 impl RustSqlGuiApp {
@@ -229,6 +232,7 @@ impl RustSqlGuiApp {
             grid_edit: grid_edit_ui::GridEditUiState::default(),
             cell_inspector: cell_inspector::CellInspectorState::default(),
             ai_panel: panel_ai::AiPanelState::default(),
+            schema_tools: modal_designer::SchemaToolsUiState::default(),
         }
     }
 
@@ -247,6 +251,7 @@ impl RustSqlGuiApp {
         self.render_dba_modals(ctx);
         self.render_grid_edit_modals(ctx);
         self.render_ai_assistant_modal(ctx);
+        self.render_schema_tools_modals(ctx);
     }
     /// Returns the active [`theme::AppTheme`] based on the user's dark-mode preference.
     pub fn current_theme(&self) -> theme::AppTheme {

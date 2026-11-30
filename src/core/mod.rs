@@ -21,6 +21,8 @@ pub mod params;
 pub mod profile_import;
 pub mod result_ops;
 pub mod safety;
+pub mod schema_designer;
+pub mod schema_diff;
 pub mod servers;
 pub mod sql_formatter;
 pub mod sql_identifier;
