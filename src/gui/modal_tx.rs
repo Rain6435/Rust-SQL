@@ -28,10 +28,10 @@ pub fn update_tx_state_from_sql(
     if trimmed.starts_with("BEGIN") || trimmed.starts_with("START TRANSACTION") {
         *in_tx = true;
         *tx_aborted = false;
-    } else if trimmed.starts_with("COMMIT") || trimmed.starts_with("END") {
-        *in_tx = false;
-        *tx_aborted = false;
-    } else if trimmed.starts_with("ROLLBACK") && !trimmed.contains("TO SAVEPOINT") {
+    } else if trimmed.starts_with("COMMIT")
+        || trimmed.starts_with("END")
+        || (trimmed.starts_with("ROLLBACK") && !trimmed.contains("TO SAVEPOINT"))
+    {
         *in_tx = false;
         *tx_aborted = false;
     }

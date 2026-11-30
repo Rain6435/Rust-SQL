@@ -277,7 +277,7 @@ impl RustSqlGuiApp {
         let mut selection_slice: Option<String> = None;
         let line_count = sql_text.lines().count().max(1);
         let font_size = self.editor_font_size;
-        let theme_for_hl = theme.clone();
+        let theme_for_hl = theme;
         egui::Frame::new()
             .fill(theme.bg_surface)
             .stroke(editor_stroke)

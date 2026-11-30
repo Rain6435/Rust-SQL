@@ -117,7 +117,6 @@ pub fn execute_sqlite_statement_with_params(
         drop(rows);
         let fields = if !rows_out.is_empty() {
             stmt.columns()
-                .into_iter()
                 .map(|c| match c.decl_type() {
                     Some(dt) if !dt.is_empty() => FieldInfo::with_type(c.name(), dt),
                     _ => FieldInfo::new(c.name()),

@@ -123,6 +123,10 @@ impl RustSqlGuiApp {
                                         "Live Auto Complete",
                                     );
                                 });
+                                ui.checkbox(
+                                    &mut self.settings_draft.persist_query_history,
+                                    "Persist Query History across restarts (opt-in)",
+                                );
                                 ui.horizontal(|ui| {
                                     ui.label("Select Top Limit:");
                                     ui.add(

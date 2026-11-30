@@ -29,41 +29,39 @@ impl DialectAdapter {
             .unwrap_or(&self.default_schema);
         match (self.backend()?, kind) {
             (Backend::Live(live), ScriptKind::Table) => {
-                crate::adapters::dialect_adapters::live_ddl::pg_create_table_script(&live, sc, name)
+                crate::adapters::dialect_adapters::live_ddl::pg_create_table_script(live, sc, name)
                     .await
             }
             (Backend::Live(live), ScriptKind::View) => {
-                crate::adapters::dialect_adapters::live_ddl::pg_create_view_script(&live, sc, name)
+                crate::adapters::dialect_adapters::live_ddl::pg_create_view_script(live, sc, name)
                     .await
             }
             (Backend::Live(live), ScriptKind::Routine) => {
                 crate::adapters::dialect_adapters::live_ddl::pg_create_routine_script(
-                    &live, sc, name,
+                    live, sc, name,
                 )
                 .await
             }
             (Backend::LiveMysql(live), ScriptKind::Table) => {
                 crate::adapters::dialect_adapters::live_ddl::mysql_create_script(
-                    &live, "TABLE", name,
+                    live, "TABLE", name,
                 )
                 .await
             }
             (Backend::LiveMysql(live), ScriptKind::View) => {
-                crate::adapters::dialect_adapters::live_ddl::mysql_create_script(
-                    &live, "VIEW", name,
-                )
-                .await
+                crate::adapters::dialect_adapters::live_ddl::mysql_create_script(live, "VIEW", name)
+                    .await
             }
             (Backend::LiveMysql(live), ScriptKind::Routine) => {
                 crate::adapters::dialect_adapters::live_ddl::mysql_create_script(
-                    &live,
+                    live,
                     "PROCEDURE",
                     name,
                 )
                 .await
             }
             (Backend::LiveMssql(live), ScriptKind::View | ScriptKind::Routine) => {
-                crate::adapters::dialect_adapters::live_ddl::mssql_create_script(&live, sc, name)
+                crate::adapters::dialect_adapters::live_ddl::mssql_create_script(live, sc, name)
                     .await
             }
             (Backend::LiveMssql(_) | Backend::LiveCassandra(_), _) => {

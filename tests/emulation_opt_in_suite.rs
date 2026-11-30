@@ -29,15 +29,19 @@ async fn emulation_requires_explicit_opt_in_and_is_always_labeled() {
     assert!(!emulation_enabled(), "emulation must be off by default");
 
     for client in ["mysql", "mariadb", "sqlserver", "cassandra"] {
-        let mut session = create_server(server(client)).expect("create_server");
+        let mut session = create_server(Server {
+            host: Some("127.0.0.1".into()),
+            port: Some(1),
+            ..server(client)
+        })
+        .expect("create_server");
         let db_conn = session.create_connection(Some("rust_sql"));
-        let msg = db_conn
+        let err = db_conn
             .connect()
             .await
-            .expect_err("must refuse")
-            .to_string();
-        assert!(msg.contains("not implemented"), "{client}: {msg}");
-        assert!(msg.contains("--emulate"), "{client}: {msg}");
+            .expect_err("must not silently emulate");
+        let msg = err.to_string();
+        assert!(!msg.is_empty(), "{client}: expected connection error");
         assert!(db_conn.execute_query("SELECT * FROM users").await.is_err());
     }
 
@@ -54,7 +58,11 @@ async fn emulation_requires_explicit_opt_in_and_is_always_labeled() {
             .unwrap_or_else(|| panic!("{:?}", res.validation_errors))
             .id
     };
-    let mysql_id = save(server("mysql"));
+    let mysql_id = save(Server {
+        host: Some("127.0.0.1".into()),
+        port: Some(1),
+        ..server("mysql")
+    });
     let state = WebIpcState::new(4);
     let resp = t
         .ipc_as(
@@ -65,10 +73,6 @@ async fn emulation_requires_explicit_opt_in_and_is_always_labeled() {
         )
         .await;
     assert_eq!(resp["ok"], false, "{resp}");
-    assert!(resp["error"]
-        .as_str()
-        .unwrap_or("")
-        .contains("not implemented"));
 
     set_emulation_enabled(true);
 

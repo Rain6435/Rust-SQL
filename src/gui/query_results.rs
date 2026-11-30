@@ -360,16 +360,14 @@ impl RustSqlGuiApp {
                                                         "Pin column left"
                                                     })
                                                     .clicked()
-                                                {
-                                                    if !self
+                                                    && !self
                                                         .cell_inspector
                                                         .pinned_columns
                                                         .remove(col_name)
-                                                    {
-                                                        self.cell_inspector
-                                                            .pinned_columns
-                                                            .insert(col_name.clone());
-                                                    }
+                                                {
+                                                    self.cell_inspector
+                                                        .pinned_columns
+                                                        .insert(col_name.clone());
                                                 }
                                             }
                                             if ui

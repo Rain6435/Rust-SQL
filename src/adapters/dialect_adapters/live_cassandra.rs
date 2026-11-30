@@ -180,20 +180,18 @@ impl LiveCassandra {
             .collect();
         let mut rows = Vec::new();
         if let Ok(iter) = rows_res.rows::<CqlRow>() {
-            for row_res in iter {
-                if let Ok(row) = row_res {
-                    let mut map = Map::new();
-                    for (idx, field) in fields.iter().enumerate() {
-                        let val = row
-                            .columns
-                            .get(idx)
-                            .and_then(|o| o.as_ref())
-                            .map(cql_to_json)
-                            .unwrap_or(JsonVal::Null);
-                        map.insert(field.name.clone(), val);
-                    }
-                    rows.push(map);
+            for row in iter.flatten() {
+                let mut map = Map::new();
+                for (idx, field) in fields.iter().enumerate() {
+                    let val = row
+                        .columns
+                        .get(idx)
+                        .and_then(|o| o.as_ref())
+                        .map(cql_to_json)
+                        .unwrap_or(JsonVal::Null);
+                    map.insert(field.name.clone(), val);
                 }
+                rows.push(map);
             }
         }
         Ok(vec![QueryRowResult {

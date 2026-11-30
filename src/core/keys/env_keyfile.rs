@@ -27,7 +27,7 @@ pub fn decode_master_key_bytes(raw: &[u8]) -> Result<MasterKey, KeyError> {
     })?;
     if text.len() == MASTER_KEY_LEN * 2 && text.bytes().all(|b| b.is_ascii_hexdigit()) {
         let mut out = [0u8; MASTER_KEY_LEN];
-        for (i, chunk) in text.as_bytes().chunks_exact(2).enumerate() {
+        for (i, chunk) in text.as_bytes().as_chunks::<2>().0.iter().enumerate() {
             let hi = (chunk[0] as char).to_digit(16).unwrap_or(0) as u8;
             let lo = (chunk[1] as char).to_digit(16).unwrap_or(0) as u8;
             out[i] = (hi << 4) | lo;

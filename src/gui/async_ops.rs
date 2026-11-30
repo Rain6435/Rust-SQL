@@ -21,6 +21,7 @@ use tokio::runtime::Runtime;
 use tokio::sync::Mutex as AsyncMutex;
 
 /// Asynchronous completion or progress message delivered from Tokio tasks to the GUI thread.
+#[allow(clippy::large_enum_variant)]
 pub enum GuiAsyncEvent {
     /// Result of connecting (or reconnecting) to a server and target database.
     Connected {
