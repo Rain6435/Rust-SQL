@@ -8,6 +8,7 @@ pub mod async_dispatch_query;
 pub mod async_dispatch_tools;
 pub mod async_ops;
 pub mod completion;
+pub mod grid_edit_ui;
 pub mod header_footer;
 pub mod icons;
 pub mod logo;
@@ -146,6 +147,8 @@ pub struct RustSqlGuiApp {
     pub dba: modal_dba::DbaUiState,
     /// SQL editor Find & Replace bar state.
     pub find_replace: sql_highlight::FindReplaceState,
+    /// Inline data grid editing and SQL diff preview state.
+    pub grid_edit: grid_edit_ui::GridEditUiState,
 }
 
 impl RustSqlGuiApp {
@@ -216,6 +219,7 @@ impl RustSqlGuiApp {
             pending_disconnect_tx: false,
             dba: modal_dba::DbaUiState::default(),
             find_replace: sql_highlight::FindReplaceState::default(),
+            grid_edit: grid_edit_ui::GridEditUiState::default(),
         }
     }
 
@@ -232,6 +236,7 @@ impl RustSqlGuiApp {
         self.render_import_modal(ctx);
         self.render_close_tx_tab_modal(ctx);
         self.render_dba_modals(ctx);
+        self.render_grid_edit_modals(ctx);
     }
     /// Returns the active [`theme::AppTheme`] based on the user's dark-mode preference.
     pub fn current_theme(&self) -> theme::AppTheme {

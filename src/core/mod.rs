@@ -11,6 +11,7 @@ pub mod dba;
 pub mod errors;
 pub mod export;
 pub mod filters;
+pub mod grid_edit;
 pub mod history;
 pub mod import;
 pub mod keys;
