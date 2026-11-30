@@ -1,6 +1,7 @@
 //! Native SQLite database adapter powered by `rusqlite`.
 
 pub mod connection;
+pub mod ddl;
 pub mod executor;
 pub mod timeout;
 
@@ -17,7 +18,6 @@ use crate::common::types::{
     AdapterVersion, ConnectionMode, DatabaseFilter, ListRoutineResult, ListTableColumnsResult,
     ListTableResult, ListViewResult, QueryRowResult, SchemaFilter, Server, TableKeysResult,
 };
-use crate::common::utils::append_semi_colon;
 use crate::core::errors::DbCoreError;
 use crate::core::params::QueryParams;
 use async_trait::async_trait;
@@ -235,25 +235,7 @@ impl DatabaseAdapter for SqliteAdapter {
         table: &str,
         _: Option<&str>,
     ) -> Result<Vec<String>, DbCoreError> {
-        let escaped = table.replace('\'', "''");
-        let sql = format!(
-            "SELECT sql FROM sqlite_master \
-             WHERE ((type = 'table' AND name = '{escaped}') \
-                OR (type IN ('index', 'trigger') AND tbl_name = '{escaped}')) \
-               AND sql IS NOT NULL \
-             ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 ELSE 2 END, name;"
-        );
-        let stmts: Vec<String> = self
-            .query_strings(&sql, 0)?
-            .into_iter()
-            .filter(|s| !s.trim().is_empty())
-            .map(|s| append_semi_colon(s.trim()))
-            .collect();
-        if stmts.is_empty() {
-            Ok(Vec::new())
-        } else {
-            Ok(vec![stmts.join("\n\n")])
-        }
+        self.table_ddl_scripts(table)
     }
 
     async fn get_view_create_script(
@@ -261,16 +243,7 @@ impl DatabaseAdapter for SqliteAdapter {
         view: &str,
         _: Option<&str>,
     ) -> Result<Vec<String>, DbCoreError> {
-        let escaped = view.replace('\'', "''");
-        let sql = format!(
-            "SELECT sql FROM sqlite_master WHERE type = 'view' AND name = '{escaped}' AND sql IS NOT NULL;"
-        );
-        Ok(self
-            .query_strings(&sql, 0)?
-            .into_iter()
-            .filter(|s| !s.trim().is_empty())
-            .map(|s| append_semi_colon(s.trim()))
-            .collect())
+        self.view_ddl_scripts(view)
     }
 
     async fn truncate_all_tables(&self, _schema: Option<&str>) -> Result<(), DbCoreError> {

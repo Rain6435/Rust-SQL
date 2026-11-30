@@ -121,14 +121,14 @@ async fn postgres_binds_typed_parameters_through_prepared_statements() {
         .await
         .expect_err("int2 overflow");
     assert!(err.to_string().contains("out of range"), "{err}");
-    let err = db
+    let inet_res = db
         .execute_query_with_params(
             "SELECT '127.0.0.1'::inet AS addr WHERE :x",
             &params(&[("x", ParamValue::Bool(true))]),
         )
         .await
-        .expect_err("inet result");
-    assert!(err.to_string().contains("::text"), "{err}");
+        .expect("inet result");
+    assert_eq!(inet_res[0].rows[0]["addr"], "127.0.0.1");
 
     // The cancellable path binds the same way, and the table is intact.
     let q = db

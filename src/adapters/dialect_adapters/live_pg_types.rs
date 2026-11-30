@@ -184,3 +184,26 @@ impl<'a> FromSql<'a> for PgFallbackRaw {
         true
     }
 }
+
+fn two(n: impl Into<u32>) -> String {
+    format!("{:02}", n.into())
+}
+
+pub(crate) fn fmt_time(t: time::Time) -> String {
+    let mut s = format!("{}:{}:{}", two(t.hour()), two(t.minute()), two(t.second()));
+    if t.microsecond() > 0 {
+        let frac = format!("{:06}", t.microsecond());
+        s.push('.');
+        s.push_str(frac.trim_end_matches('0'));
+    }
+    s
+}
+
+pub(crate) fn fmt_date(d: time::Date) -> String {
+    format!(
+        "{:04}-{}-{}",
+        d.year(),
+        two(u8::from(d.month())),
+        two(d.day())
+    )
+}

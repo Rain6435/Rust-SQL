@@ -10,6 +10,7 @@ pub mod metadata;
 pub mod metadata_table;
 pub mod paging;
 pub mod queries;
+pub mod queries_tabs;
 pub mod scripts;
 pub mod slices_meta;
 pub mod slices_query;

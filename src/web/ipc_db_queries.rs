@@ -15,13 +15,7 @@ use crate::web::query_audit::{audit_query_results, audit_statement};
 use crate::web::{params_arg, str_arg, IpcCtx, IpcResponse};
 use serde_json::{Map, Value};
 
-fn db_table_schema(args: &[Value]) -> (String, String, Option<String>) {
-    (
-        str_arg(args, 0).unwrap_or_default(),
-        str_arg(args, 1).unwrap_or_default(),
-        str_arg(args, 2),
-    )
-}
+use crate::web::ipc_db_readonly::db_table_schema;
 
 /// Handles query execution, script generation, and export IPC events, returning `None` if unhandled.
 pub async fn handle_db_queries_ipc(
@@ -42,34 +36,16 @@ pub async fn handle_db_queries_ipc(
         }
     }
     let state = ctx.session;
-    if event == "WEB_GET_READ_ONLY" {
-        return Some(IpcResponse::success(serde_json::json!({
-            "readOnly": state.is_read_only()
-        })));
-    }
-    if event == "WEB_SET_READ_ONLY" {
-        let enabled = args.first().and_then(|v| v.as_bool()).unwrap_or(false);
-        state.set_read_only(enabled);
-        let mut db = state.db.lock().await;
-        if let Err(e) = db.set_read_only(enabled).await {
-            return Some(IpcResponse::err(e));
-        }
-        return Some(IpcResponse::success(serde_json::json!({
-            "readOnly": enabled
-        })));
+    if let Some(r) = crate::web::ipc_db_readonly::handle_read_only_ipc(state, event, args).await {
+        return Some(r);
     }
     let resp = match event {
         DB_CREATE_CANCELLABLE_QUERY => {
             let database = str_arg(args, 0).unwrap_or_default();
             let query_id = args.get(1).and_then(|v| v.as_u64()).unwrap_or(1);
             let query_text = str_arg(args, 2).unwrap_or_default();
-            if state.is_read_only() {
-                let report = crate::core::safety::analyze_query_safety(&query_text, true);
-                if !report.is_read_only_safe {
-                    return Some(IpcResponse::err(
-                        "Query blocked: Read-Only mode is enabled for this Web session.",
-                    ));
-                }
+            if let Some(r) = crate::web::ipc_db_readonly::check_web_read_only(state, &query_text) {
+                return Some(r);
             }
             let params = match params_arg(args, 3) {
                 Ok(p) => p,
@@ -103,13 +79,8 @@ pub async fn handle_db_queries_ipc(
         DB_EXECUTE_QUERY => {
             let database = str_arg(args, 0).unwrap_or_default();
             let query_text = str_arg(args, 1).unwrap_or_default();
-            if state.is_read_only() {
-                let report = crate::core::safety::analyze_query_safety(&query_text, true);
-                if !report.is_read_only_safe {
-                    return Some(IpcResponse::err(
-                        "Query blocked: Read-Only mode is enabled for this Web session.",
-                    ));
-                }
+            if let Some(r) = crate::web::ipc_db_readonly::check_web_read_only(state, &query_text) {
+                return Some(r);
             }
             let params = match params_arg(args, 2) {
                 Ok(p) => p,
