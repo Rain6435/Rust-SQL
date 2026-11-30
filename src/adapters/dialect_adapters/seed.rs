@@ -1,6 +1,9 @@
 //! Construction and connection of [`DialectAdapter`]: live PostgreSQL/Redshift connections,
 //! and the explicitly opted-in in-memory emulator for dialects without a live driver.
 
+use crate::adapters::dialect_adapters::live_cassandra::{connect_live_cassandra, LiveCassandra};
+use crate::adapters::dialect_adapters::live_mssql::{connect_live_mssql, LiveMssql};
+use crate::adapters::dialect_adapters::live_mysql::{connect_live_mysql, LiveMysql};
 use crate::adapters::dialect_adapters::live_pg::connect_live_postgres;
 use crate::adapters::dialect_adapters::live_pg_tls::PgRustlsConnect;
 use crate::adapters::get_adapters;
@@ -10,7 +13,8 @@ use crate::core::filters::filter_database_name;
 use rusqlite::Connection;
 use std::sync::{Arc, Mutex};
 
-/// Multi-dialect adapter: live for PostgreSQL/Redshift, emulated (opt-in only) for the rest.
+/// Multi-dialect adapter: live drivers for PostgreSQL, Redshift, MySQL, MariaDB, SQL Server,
+/// and Cassandra, plus an opt-in in-memory emulator for sandbox/testing.
 pub struct DialectAdapter {
     /// Adapter key (`postgresql`, `redshift`, `mysql`, `mariadb`, `sqlserver`, `cassandra`).
     pub adapter_key: String,
@@ -22,12 +26,18 @@ pub struct DialectAdapter {
     pub default_schema: String,
     /// Server version (live) or the imitated dialect's placeholder version (emulated).
     pub version: AdapterVersion,
-    /// Whether the user opted in to emulation for dialects without a live driver.
+    /// Whether the user opted in to emulation.
     pub allow_emulation: bool,
-    /// Live `tokio_postgres::Client`, set only after a successful live connection.
+    /// Live `tokio_postgres::Client`, set only after a successful live PG/Redshift connection.
     pub pg_client: Option<Arc<tokio_postgres::Client>>,
     /// Active TLS connector for live PostgreSQL/Redshift cancellation requests.
     pub pg_tls: Option<PgRustlsConnect>,
+    /// Live MySQL/MariaDB pool, set after a successful live MySQL/MariaDB connection.
+    pub mysql_client: Option<LiveMysql>,
+    /// Live SQL Server client, set after a successful live MSSQL connection.
+    pub mssql_client: Option<LiveMssql>,
+    /// Live Cassandra/ScyllaDB session, set after a successful live Cassandra connection.
+    pub cassandra_client: Option<LiveCassandra>,
     /// In-memory emulator, set only when emulation was opted in and chosen at connect time.
     pub emulated_conn: Option<Arc<Mutex<Connection>>>,
     /// Database list tracked by the emulator for `CREATE DATABASE` / `DROP DATABASE`.
@@ -117,15 +127,18 @@ pub(crate) fn dialect_display_name(adapter_key: &str) -> String {
 pub(crate) enum Backend<'a> {
     /// Live `tokio-postgres` client.
     Live(&'a Arc<tokio_postgres::Client>),
+    /// Live `mysql_async` pool (MySQL / MariaDB).
+    LiveMysql(&'a LiveMysql),
+    /// Live `tiberius` client (SQL Server).
+    LiveMssql(&'a LiveMssql),
+    /// Live `scylla` session (Cassandra / ScyllaDB).
+    LiveCassandra(&'a LiveCassandra),
     /// Opted-in in-memory emulator.
     Emulated(&'a Arc<Mutex<Connection>>),
 }
 
 impl DialectAdapter {
     /// Creates a new, disconnected [`DialectAdapter`] for `adapter_key`, `server`, and `database`.
-    ///
-    /// Emulation is disallowed until [`with_emulation_allowed`](Self::with_emulation_allowed)
-    /// opts in, so dialects without a live driver fail to connect by default.
     pub fn new(adapter_key: &str, server: &Server, database: Option<&str>) -> Self {
         let db_name = database
             .filter(|s| !s.is_empty())
@@ -150,12 +163,15 @@ impl DialectAdapter {
             allow_emulation: false,
             pg_client: None,
             pg_tls: None,
+            mysql_client: None,
+            mssql_client: None,
+            cassandra_client: None,
             emulated_conn: None,
             extra_databases: Arc::new(Mutex::new(vec!["rust_sql".to_string(), db_name])),
         }
     }
 
-    /// Sets whether this adapter may use the emulator when the dialect has no live driver.
+    /// Sets whether this adapter may use the emulator when `--emulate` is enabled.
     ///
     /// This never affects PostgreSQL or Redshift, which always connect live.
     pub fn with_emulation_allowed(mut self, allowed: bool) -> Self {
@@ -165,11 +181,22 @@ impl DialectAdapter {
 
     /// Returns the connected backend, or [`DbCoreError::NoConnectionAvailable`].
     pub(crate) fn backend(&self) -> Result<Backend<'_>, DbCoreError> {
-        match (&self.pg_client, &self.emulated_conn) {
-            (Some(client), _) => Ok(Backend::Live(client)),
-            (None, Some(conn)) => Ok(Backend::Emulated(conn)),
-            (None, None) => Err(DbCoreError::NoConnectionAvailable),
+        if let Some(client) = &self.pg_client {
+            return Ok(Backend::Live(client));
         }
+        if let Some(mysql) = &self.mysql_client {
+            return Ok(Backend::LiveMysql(mysql));
+        }
+        if let Some(mssql) = &self.mssql_client {
+            return Ok(Backend::LiveMssql(mssql));
+        }
+        if let Some(cass) = &self.cassandra_client {
+            return Ok(Backend::LiveCassandra(cass));
+        }
+        if let Some(conn) = &self.emulated_conn {
+            return Ok(Backend::Emulated(conn));
+        }
+        Err(DbCoreError::NoConnectionAvailable)
     }
 
     /// Error returned by operations that have no live implementation yet.
@@ -183,7 +210,11 @@ impl DialectAdapter {
     pub(crate) async fn connect_internal(&mut self) -> Result<(), DbCoreError> {
         self.pg_client = None;
         self.pg_tls = None;
+        self.mysql_client = None;
+        self.mssql_client = None;
+        self.cassandra_client = None;
         self.emulated_conn = None;
+
         if matches!(self.adapter_key.as_str(), "postgresql" | "redshift") {
             let live =
                 connect_live_postgres(&self.adapter_key, &self.server, &self.database).await?;
@@ -195,17 +226,38 @@ impl DialectAdapter {
             self.pg_tls = live.tls;
             return Ok(());
         }
-        if !self.allow_emulation {
-            return Err(DbCoreError::LiveConnectionNotImplemented(
-                dialect_display_name(&self.adapter_key),
-            ));
+        if self.allow_emulation {
+            let conn = Connection::open_in_memory()
+                .map_err(|e| DbCoreError::Message(format!("Could not start the emulator: {e}")))?;
+            seed_default_dialect_schema(&conn, &self.adapter_key);
+            self.version = default_version_for_adapter(&self.adapter_key);
+            self.emulated_conn = Some(Arc::new(Mutex::new(conn)));
+            return Ok(());
         }
-        let conn = Connection::open_in_memory()
-            .map_err(|e| DbCoreError::Message(format!("Could not start the emulator: {e}")))?;
-        seed_default_dialect_schema(&conn, &self.adapter_key);
-        self.version = default_version_for_adapter(&self.adapter_key);
-        self.emulated_conn = Some(Arc::new(Mutex::new(conn)));
-        Ok(())
+        match self.adapter_key.as_str() {
+            "mysql" | "mariadb" => {
+                let live =
+                    connect_live_mysql(&self.adapter_key, &self.server, &self.database).await?;
+                self.version = live.version.clone();
+                self.mysql_client = Some(live);
+                Ok(())
+            }
+            "sqlserver" => {
+                let live = connect_live_mssql(&self.server, &self.database).await?;
+                self.version = live.version.clone();
+                self.mssql_client = Some(live);
+                Ok(())
+            }
+            "cassandra" => {
+                let live = connect_live_cassandra(&self.server, &self.database).await?;
+                self.version = live.version.clone();
+                self.cassandra_client = Some(live);
+                Ok(())
+            }
+            _ => Err(DbCoreError::LiveConnectionNotImplemented(
+                dialect_display_name(&self.adapter_key),
+            )),
+        }
     }
 }
 

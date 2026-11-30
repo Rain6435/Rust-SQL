@@ -11,14 +11,18 @@ pub enum PlaceholderStyle {
     Question,
     /// PostgreSQL parameters: `$1`, `$2`, ...
     Dollar,
+    /// Unnumbered `?` parameters for MySQL, MariaDB, and Cassandra (one value per occurrence).
+    BareQuestion,
+    /// Microsoft SQL Server (`tiberius`) numbered parameters: `@P1`, `@P2`, ...
+    AtP,
 }
 
 /// A statement ready for a driver's prepared-statement API.
 #[derive(Debug, Clone, PartialEq)]
 pub struct PreparedSql {
-    /// SQL with every placeholder replaced by a numbered driver placeholder.
+    /// SQL with every placeholder replaced by a driver placeholder.
     pub sql: String,
-    /// Values for `?1`/`$1`, `?2`/`$2`, ... in order. A name used twice shares one slot.
+    /// Values in positional order for the driver's prepared-statement binding API.
     pub values: Vec<ParamValue>,
 }
 
@@ -55,21 +59,28 @@ pub fn prepare_statement(
                 p.token(sql)
             ))
         })?;
-        let key = p.name.trim_start_matches('$');
-        let slot = match names.iter().position(|n| *n == key) {
-            Some(idx) => idx + 1,
-            None => {
-                names.push(&sql[p.end - key.len()..p.end]);
-                values.push(value.clone());
-                values.len()
-            }
-        };
         out.push_str(&sql[last..p.start]);
-        out.push(match style {
-            PlaceholderStyle::Question => '?',
-            PlaceholderStyle::Dollar => '$',
-        });
-        out.push_str(&slot.to_string());
+        if style == PlaceholderStyle::BareQuestion {
+            values.push(value.clone());
+            out.push('?');
+        } else {
+            let key = p.name.trim_start_matches('$');
+            let slot = match names.iter().position(|n| *n == key) {
+                Some(idx) => idx + 1,
+                None => {
+                    names.push(&sql[p.end - key.len()..p.end]);
+                    values.push(value.clone());
+                    values.len()
+                }
+            };
+            match style {
+                PlaceholderStyle::Question => out.push('?'),
+                PlaceholderStyle::Dollar => out.push('$'),
+                PlaceholderStyle::AtP => out.push_str("@P"),
+                PlaceholderStyle::BareQuestion => unreachable!(),
+            }
+            out.push_str(&slot.to_string());
+        }
         last = p.end;
     }
     out.push_str(&sql[last..]);

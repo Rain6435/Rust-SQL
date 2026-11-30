@@ -216,6 +216,13 @@ impl DialectAdapter {
                     ))
                 });
         }
+        if let Some(mysql) = &self.mysql_client {
+            return mysql.set_read_only(read_only).await;
+        }
+        if self.mssql_client.is_some() || self.cassandra_client.is_some() {
+            // Session-level read-only is enforced via the SQL AST safety analyzer for MSSQL/Cassandra.
+            return Ok(());
+        }
         match &self.emulated_conn {
             Some(conn) => {
                 let conn = conn

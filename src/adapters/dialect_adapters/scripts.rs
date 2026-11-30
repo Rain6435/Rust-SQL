@@ -24,7 +24,13 @@ impl DialectAdapter {
     ) -> Result<Vec<String>, DbCoreError> {
         let key = self.adapter_key.as_str();
         match (self.backend()?, kind) {
-            (Backend::Live(_), _) => Err(self.live_unsupported("Generating CREATE scripts")),
+            (
+                Backend::Live(_)
+                | Backend::LiveMysql(_)
+                | Backend::LiveMssql(_)
+                | Backend::LiveCassandra(_),
+                _,
+            ) => Err(self.live_unsupported("Generating CREATE scripts")),
             (Backend::Emulated(_), ScriptKind::Table) => {
                 get_table_create_script_for_adapter(key, name)
             }

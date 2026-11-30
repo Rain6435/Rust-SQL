@@ -1,6 +1,8 @@
 //! Query dispatch for [`DialectAdapter`]: runs a parameterized query on the live PostgreSQL /
 //! Redshift server or on the opted-in emulator, binding parameters through prepared statements.
 
+use crate::adapters::dialect_adapters::live_mssql::MssqlCancellableQuery;
+use crate::adapters::dialect_adapters::live_mysql::MysqlCancellableQuery;
 use crate::adapters::dialect_adapters::seed::Backend;
 use crate::adapters::dialect_adapters::{
     execute_dialect_query_internal, execute_live_query_with_params, DialectAdapter,
@@ -32,6 +34,19 @@ impl DialectAdapter {
                 params: params.clone(),
                 canceled,
             }),
+            Backend::LiveMysql(mysql) => Arc::new(MysqlCancellableQuery {
+                mysql: mysql.clone(),
+                query_text: query_text.to_string(),
+                params: params.clone(),
+                canceled,
+            }),
+            Backend::LiveMssql(mssql) => Arc::new(MssqlCancellableQuery {
+                mssql: mssql.clone(),
+                query_text: query_text.to_string(),
+                params: params.clone(),
+                canceled,
+            }),
+            Backend::LiveCassandra(_) => return Err(DbCoreError::CassandraCancelUnsupported),
             Backend::Emulated(e) => Arc::new(DialectCancellableQuery {
                 adapter_key: self.adapter_key.clone(),
                 emulated_conn: e.clone(),
@@ -51,6 +66,9 @@ impl DialectAdapter {
     ) -> Result<Vec<QueryRowResult>, DbCoreError> {
         match self.backend()? {
             Backend::Live(c) => execute_live_query_with_params(c, query_text, params).await,
+            Backend::LiveMysql(m) => m.execute_query(query_text, params).await,
+            Backend::LiveMssql(ms) => ms.execute_query(query_text, params).await,
+            Backend::LiveCassandra(cs) => cs.execute_query(query_text, params).await,
             Backend::Emulated(e) => execute_dialect_query_internal(
                 &self.adapter_key,
                 e,
