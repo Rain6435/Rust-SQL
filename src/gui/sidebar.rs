@@ -198,8 +198,8 @@ impl RustSqlGuiApp {
                             });
                             obj_filter.to_lowercase()
                         };
-                        self.render_database_tables(ui, &db_name, &filter_val, &disabled_features);
-                        self.render_database_views_and_routines(
+                        ui.checkbox(&mut self.hide_system_schemas, "Hide system schemas");
+                        self.render_database_by_schema(
                             ui,
                             &db_name,
                             &filter_val,

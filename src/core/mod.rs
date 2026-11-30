@@ -4,6 +4,7 @@
 pub mod ai_assistant;
 pub mod appdb;
 pub mod bookmarks;
+pub mod catalog;
 pub mod completion;
 pub mod config;
 pub mod connection_string;

@@ -32,6 +32,7 @@ pub mod server_management;
 pub mod settings_draft;
 pub mod sidebar;
 pub mod sidebar_objects;
+pub mod sidebar_schemas;
 pub mod sql_highlight;
 pub mod theme;
 
@@ -159,6 +160,10 @@ pub struct RustSqlGuiApp {
     pub ai_panel: panel_ai::AiPanelState,
     /// Visual Table Designer and Schema Diff modal state.
     pub schema_tools: modal_designer::SchemaToolsUiState,
+    /// Whether to hide built-in system schemas (`pg_catalog`, `information_schema`, etc.) by default.
+    pub hide_system_schemas: bool,
+    /// Extended catalog objects (Materialized Views, Sequences, Enums, Extensions, Partitions, Roles) per DB.
+    pub catalog_by_db: HashMap<String, Vec<crate::core::catalog::CatalogObject>>,
 }
 
 impl RustSqlGuiApp {
@@ -233,6 +238,8 @@ impl RustSqlGuiApp {
             cell_inspector: cell_inspector::CellInspectorState::default(),
             ai_panel: panel_ai::AiPanelState::default(),
             schema_tools: modal_designer::SchemaToolsUiState::default(),
+            hide_system_schemas: true,
+            catalog_by_db: HashMap::new(),
         }
     }
 

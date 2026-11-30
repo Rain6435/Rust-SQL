@@ -172,3 +172,76 @@ pub async fn live_table_keys(
         })
         .collect()
 }
+
+/// Introspects extended PostgreSQL catalog objects: Materialized Views, Sequences, Enums/Types,
+/// Extensions, Partitions, and Roles/Users.
+pub async fn live_list_extended_catalog(
+    client: &Client,
+) -> Result<Vec<crate::core::catalog::CatalogObject>, DbCoreError> {
+    use crate::core::catalog::{
+        CatalogObject, CatalogObjectKind, PG_ENUM_TYPES_SQL, PG_EXTENSIONS_SQL,
+        PG_MATERIALIZED_VIEWS_SQL, PG_PARTITIONS_SQL, PG_ROLES_SQL, PG_SEQUENCES_SQL,
+    };
+    let mut out = Vec::new();
+    if let Ok(mv_rows) = rows(client, PG_MATERIALIZED_VIEWS_SQL, &[]).await {
+        for r in mv_rows {
+            out.push(CatalogObject {
+                schema: text(&r, 0)?,
+                name: required_text(&r, 1)?,
+                kind: CatalogObjectKind::MaterializedView,
+                detail: None,
+            });
+        }
+    }
+    if let Ok(seq_rows) = rows(client, PG_SEQUENCES_SQL, &[]).await {
+        for r in seq_rows {
+            out.push(CatalogObject {
+                schema: text(&r, 0)?,
+                name: required_text(&r, 1)?,
+                kind: CatalogObjectKind::Sequence,
+                detail: None,
+            });
+        }
+    }
+    if let Ok(ty_rows) = rows(client, PG_ENUM_TYPES_SQL, &[]).await {
+        for r in ty_rows {
+            out.push(CatalogObject {
+                schema: text(&r, 0)?,
+                name: required_text(&r, 1)?,
+                kind: CatalogObjectKind::EnumType,
+                detail: text(&r, 2)?,
+            });
+        }
+    }
+    if let Ok(ext_rows) = rows(client, PG_EXTENSIONS_SQL, &[]).await {
+        for r in ext_rows {
+            out.push(CatalogObject {
+                schema: None,
+                name: required_text(&r, 0)?,
+                kind: CatalogObjectKind::Extension,
+                detail: text(&r, 1)?,
+            });
+        }
+    }
+    if let Ok(part_rows) = rows(client, PG_PARTITIONS_SQL, &[]).await {
+        for r in part_rows {
+            out.push(CatalogObject {
+                schema: text(&r, 0)?,
+                name: required_text(&r, 1)?,
+                kind: CatalogObjectKind::Partition,
+                detail: text(&r, 2)?,
+            });
+        }
+    }
+    if let Ok(role_rows) = rows(client, PG_ROLES_SQL, &[]).await {
+        for r in role_rows {
+            out.push(CatalogObject {
+                schema: None,
+                name: required_text(&r, 0)?,
+                kind: CatalogObjectKind::Role,
+                detail: text(&r, 1)?,
+            });
+        }
+    }
+    Ok(out)
+}

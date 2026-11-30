@@ -7,6 +7,7 @@ use eframe::egui::{self, RichText};
 
 impl RustSqlGuiApp {
     /// Renders the collapsible Tables section and per-table context menus inside the sidebar.
+    #[allow(dead_code)]
     pub(crate) fn render_database_tables(
         &mut self,
         ui: &mut egui::Ui,
@@ -95,7 +96,7 @@ impl RustSqlGuiApp {
         });
     }
 
-    fn render_table_children(&self, ui: &mut egui::Ui, db_name: &str, tbl_name: &str) {
+    pub(crate) fn render_table_children(&self, ui: &mut egui::Ui, db_name: &str, tbl_name: &str) {
         let theme = self.current_theme();
         ui.indent(format!("tbl_meta_{db_name}_{tbl_name}"), |ui| {
             let cols = self
@@ -156,6 +157,7 @@ impl RustSqlGuiApp {
     }
 
     /// Renders Views, Functions, and Procedures sections inside the database sidebar.
+    #[allow(dead_code)]
     pub(crate) fn render_database_views_and_routines(
         &mut self,
         ui: &mut egui::Ui,
