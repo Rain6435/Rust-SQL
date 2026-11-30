@@ -149,10 +149,25 @@ pub struct RustSqlGuiApp {
 }
 
 impl RustSqlGuiApp {
-    /// Creates a new [`RustSqlGuiApp`] and loads persistent configuration from disk.
+    /// Creates a new [`RustSqlGuiApp`] and loads persistent configuration and workspace from disk.
     pub fn new(rt: Arc<Runtime>) -> Self {
         let mut store = AppStore::new();
         let _ = store.load_config();
+        let persist_history = store
+            .config
+            .data
+            .as_ref()
+            .is_some_and(|c| c.persist_query_history);
+        if let Ok(snap) =
+            crate::core::workspace::load_workspace_from(&crate::core::workspace::workspace_path())
+        {
+            crate::core::workspace::apply_snapshot(
+                snap,
+                &mut store.bookmark_manager,
+                &mut store.queries,
+                persist_history,
+            );
+        }
         let settings_draft = SettingsFormDraft::from_store(&store);
         Self {
             rt,
@@ -293,6 +308,25 @@ impl eframe::App for RustSqlGuiApp {
             });
 
         self.render_modals(&ctx);
+    }
+
+    fn on_exit(&mut self, _gl: Option<&eframe::glow::Context>) {
+        let persist_history = self
+            .store
+            .config
+            .data
+            .as_ref()
+            .is_some_and(|c| c.persist_query_history);
+        let snap = crate::core::workspace::build_snapshot(
+            &self.store.bookmark_manager,
+            &self.store.queries,
+            persist_history,
+        );
+        let _ = crate::core::workspace::save_workspace_to(
+            &crate::core::workspace::workspace_path(),
+            &snap,
+            persist_history,
+        );
     }
 }
 

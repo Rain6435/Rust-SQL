@@ -81,6 +81,9 @@ pub struct BaseConfig {
     /// Off by default, so history keeps only the query with its placeholders.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub history_store_bound_values: Option<bool>,
+    /// Opt-in: persist query execution history to disk across restarts (honors privacy rules).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub persist_query_history: Option<bool>,
     /// Rows fetched per page of query results (more are fetched on demand).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub result_page_size: Option<u32>,
@@ -150,6 +153,9 @@ pub struct Config {
     /// Whether history also keeps parameter values (display-only bound SQL). Off by default.
     #[serde(default)]
     pub history_store_bound_values: bool,
+    /// Opt-in: persist query execution history across restarts (honors privacy rules).
+    #[serde(default)]
+    pub persist_query_history: bool,
     /// Rows fetched per page of query results.
     #[serde(default = "default_result_page_size")]
     pub result_page_size: u32,
@@ -195,6 +201,7 @@ impl Default for Config {
             csv_delimiter: ",".to_string(),
             emulate_unsupported_dialects: false,
             history_store_bound_values: false,
+            persist_query_history: false,
             result_page_size: default_result_page_size(),
             connections_as_list: false,
             custom_font: "Lato".to_string(),

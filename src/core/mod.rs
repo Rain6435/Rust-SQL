@@ -24,3 +24,4 @@ pub mod sql_identifier;
 pub mod tunnel;
 pub mod updater;
 pub mod validators;
+pub mod workspace;

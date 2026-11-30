@@ -109,6 +109,7 @@ pub fn get_full_sync(force_clean_cache: bool) -> Result<Config, String> {
             .emulate_unsupported_dialects
             .unwrap_or(false),
         history_store_bound_values: app_config.base.history_store_bound_values.unwrap_or(false),
+        persist_query_history: app_config.base.persist_query_history.unwrap_or(false),
         result_page_size: app_config
             .base
             .result_page_size
