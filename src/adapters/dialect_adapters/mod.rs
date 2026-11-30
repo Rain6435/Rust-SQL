@@ -6,6 +6,7 @@
 
 pub mod executor;
 pub mod live_cassandra;
+pub mod live_ddl;
 pub mod live_mssql;
 pub mod live_mysql;
 pub mod live_pg;
@@ -261,26 +262,27 @@ impl DatabaseAdapter for DialectAdapter {
     async fn get_table_create_script(
         &self,
         table: &str,
-        _schema: Option<&str>,
+        schema: Option<&str>,
     ) -> Result<Vec<String>, DbCoreError> {
-        self.create_script(ScriptKind::Table, table)
+        self.create_script(ScriptKind::Table, table, schema).await
     }
 
     async fn get_view_create_script(
         &self,
         view: &str,
-        _schema: Option<&str>,
+        schema: Option<&str>,
     ) -> Result<Vec<String>, DbCoreError> {
-        self.create_script(ScriptKind::View, view)
+        self.create_script(ScriptKind::View, view, schema).await
     }
 
     async fn get_routine_create_script(
         &self,
         routine: &str,
         _routine_type: &str,
-        _schema: Option<&str>,
+        schema: Option<&str>,
     ) -> Result<Vec<String>, DbCoreError> {
-        self.create_script(ScriptKind::Routine, routine)
+        self.create_script(ScriptKind::Routine, routine, schema)
+            .await
     }
 
     async fn truncate_all_tables(&self, _schema: Option<&str>) -> Result<(), DbCoreError> {

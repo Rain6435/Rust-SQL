@@ -235,12 +235,25 @@ impl DatabaseAdapter for SqliteAdapter {
         table: &str,
         _: Option<&str>,
     ) -> Result<Vec<String>, DbCoreError> {
-        let sql = format!("SELECT sql FROM sqlite_master WHERE name = '{table}';");
-        Ok(self
+        let escaped = table.replace('\'', "''");
+        let sql = format!(
+            "SELECT sql FROM sqlite_master \
+             WHERE ((type = 'table' AND name = '{escaped}') \
+                OR (type IN ('index', 'trigger') AND tbl_name = '{escaped}')) \
+               AND sql IS NOT NULL \
+             ORDER BY CASE type WHEN 'table' THEN 0 WHEN 'index' THEN 1 ELSE 2 END, name;"
+        );
+        let stmts: Vec<String> = self
             .query_strings(&sql, 0)?
             .into_iter()
-            .map(|s| append_semi_colon(&s))
-            .collect())
+            .filter(|s| !s.trim().is_empty())
+            .map(|s| append_semi_colon(s.trim()))
+            .collect();
+        if stmts.is_empty() {
+            Ok(Vec::new())
+        } else {
+            Ok(vec![stmts.join("\n\n")])
+        }
     }
 
     async fn get_view_create_script(
@@ -248,7 +261,16 @@ impl DatabaseAdapter for SqliteAdapter {
         view: &str,
         _: Option<&str>,
     ) -> Result<Vec<String>, DbCoreError> {
-        self.get_table_create_script(view, None).await
+        let escaped = view.replace('\'', "''");
+        let sql = format!(
+            "SELECT sql FROM sqlite_master WHERE type = 'view' AND name = '{escaped}' AND sql IS NOT NULL;"
+        );
+        Ok(self
+            .query_strings(&sql, 0)?
+            .into_iter()
+            .filter(|s| !s.trim().is_empty())
+            .map(|s| append_semi_colon(s.trim()))
+            .collect())
     }
 
     async fn truncate_all_tables(&self, _schema: Option<&str>) -> Result<(), DbCoreError> {
