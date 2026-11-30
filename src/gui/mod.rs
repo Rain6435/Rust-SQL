@@ -8,6 +8,7 @@ pub mod async_dispatch_query;
 pub mod async_dispatch_tools;
 pub mod async_ops;
 pub mod completion;
+pub mod file_dialog;
 pub mod grid_edit_ui;
 pub mod header_footer;
 pub mod icons;

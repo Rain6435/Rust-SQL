@@ -57,18 +57,27 @@ impl RustSqlGuiApp {
             egui::Window::new("Save Query (.sql)")
                 .collapsible(false)
                 .resizable(false)
-                .default_width(420.0)
+                .default_width(460.0)
                 .show(ctx, |ui| {
                     let mut submit = false;
                     modal_section(ui, &theme, IconKind::Save, "Destination File", |ui| {
-                        let resp = ui.add(
-                            egui::TextEdit::singleline(&mut self.file_dialog_path)
-                                .hint_text("/path/to/query.sql")
-                                .desired_width(ui.available_width()),
-                        );
-                        if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                            submit = true;
-                        }
+                        ui.horizontal(|ui| {
+                            let resp = ui.add(
+                                egui::TextEdit::singleline(&mut self.file_dialog_path)
+                                    .hint_text("/path/to/query.sql")
+                                    .desired_width((ui.available_width() - 88.0).max(160.0)),
+                            );
+                            if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                                submit = true;
+                            }
+                            if ui.add(subtle_button(&theme, "Browse...")).clicked() {
+                                if let Some(path) = crate::gui::file_dialog::pick_native_path(
+                                    &crate::gui::file_dialog::FileDialogKind::SaveSql,
+                                ) {
+                                    self.file_dialog_path = path.display().to_string();
+                                }
+                            }
+                        });
                     });
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
@@ -101,18 +110,27 @@ impl RustSqlGuiApp {
             egui::Window::new("Open Query (.sql)")
                 .collapsible(false)
                 .resizable(false)
-                .default_width(420.0)
+                .default_width(460.0)
                 .show(ctx, |ui| {
                     let mut submit = false;
                     modal_section(ui, &theme, IconKind::FolderOpen, "Source File", |ui| {
-                        let resp = ui.add(
-                            egui::TextEdit::singleline(&mut self.file_dialog_path)
-                                .hint_text("/path/to/query.sql")
-                                .desired_width(ui.available_width()),
-                        );
-                        if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                            submit = true;
-                        }
+                        ui.horizontal(|ui| {
+                            let resp = ui.add(
+                                egui::TextEdit::singleline(&mut self.file_dialog_path)
+                                    .hint_text("/path/to/query.sql")
+                                    .desired_width((ui.available_width() - 88.0).max(160.0)),
+                            );
+                            if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                                submit = true;
+                            }
+                            if ui.add(subtle_button(&theme, "Browse...")).clicked() {
+                                if let Some(path) = crate::gui::file_dialog::pick_native_path(
+                                    &crate::gui::file_dialog::FileDialogKind::OpenSql,
+                                ) {
+                                    self.file_dialog_path = path.display().to_string();
+                                }
+                            }
+                        });
                     });
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {
@@ -143,18 +161,29 @@ impl RustSqlGuiApp {
             egui::Window::new(format!("Export Result as {exp_type}"))
                 .collapsible(false)
                 .resizable(false)
-                .default_width(420.0)
+                .default_width(460.0)
                 .show(ctx, |ui| {
                     let mut submit = false;
                     modal_section(ui, &theme, IconKind::Download, "Export Path", |ui| {
-                        let resp = ui.add(
-                            egui::TextEdit::singleline(&mut self.file_dialog_path)
-                                .hint_text("/path/to/export")
-                                .desired_width(ui.available_width()),
-                        );
-                        if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
-                            submit = true;
-                        }
+                        ui.horizontal(|ui| {
+                            let resp = ui.add(
+                                egui::TextEdit::singleline(&mut self.file_dialog_path)
+                                    .hint_text("/path/to/export")
+                                    .desired_width((ui.available_width() - 88.0).max(160.0)),
+                            );
+                            if resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter)) {
+                                submit = true;
+                            }
+                            if ui.add(subtle_button(&theme, "Browse...")).clicked() {
+                                if let Some(path) = crate::gui::file_dialog::pick_native_path(
+                                    &crate::gui::file_dialog::FileDialogKind::ExportResult(
+                                        exp_type.clone(),
+                                    ),
+                                ) {
+                                    self.file_dialog_path = path.display().to_string();
+                                }
+                            }
+                        });
                     });
                     ui.add_space(6.0);
                     ui.horizontal(|ui| {

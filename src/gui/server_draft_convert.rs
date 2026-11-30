@@ -118,7 +118,23 @@ impl ServerFormDraft {
             application_name: None,
             domain: opt_str(&self.domain, "server:domain"),
             ssh,
-            ssl: (!disabled.contains("server:ssl")).then_some(SslConfig::Bool(self.ssl)),
+            ssl: (!disabled.contains("server:ssl")).then(|| {
+                let ca = (!self.ssl_ca.trim().is_empty()).then(|| self.ssl_ca.trim().to_string());
+                let cert =
+                    (!self.ssl_cert.trim().is_empty()).then(|| self.ssl_cert.trim().to_string());
+                let key =
+                    (!self.ssl_key.trim().is_empty()).then(|| self.ssl_key.trim().to_string());
+                if self.ssl && (ca.is_some() || cert.is_some() || key.is_some()) {
+                    SslConfig::Details(crate::common::types::SslDetails {
+                        ca,
+                        cert,
+                        key,
+                        ..Default::default()
+                    })
+                } else {
+                    SslConfig::Bool(self.ssl)
+                }
+            }),
             database: {
                 let d = self.database.trim();
                 (!d.is_empty()).then(|| d.to_string())

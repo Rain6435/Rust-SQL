@@ -167,6 +167,32 @@ impl RustSqlGuiApp {
                     egui::Checkbox::new(&mut self.server_draft.ssl, "SSL"),
                 );
             });
+            if self.server_draft.ssl && !disabled.contains("server:ssl") {
+                for (label, target) in [
+                    ("CA Cert:", &mut self.server_draft.ssl_ca),
+                    ("Client Cert:", &mut self.server_draft.ssl_cert),
+                    ("Client Key:", &mut self.server_draft.ssl_key),
+                ] {
+                    ui.horizontal(|ui| {
+                        ui.label(label);
+                        ui.add(
+                            egui::TextEdit::singleline(target)
+                                .hint_text("/path/to/file.pem (optional)")
+                                .desired_width(300.0),
+                        );
+                        if ui
+                            .add(crate::gui::theme::subtle_button(&theme, "Browse..."))
+                            .clicked()
+                        {
+                            if let Some(p) = crate::gui::file_dialog::pick_native_path(
+                                &crate::gui::file_dialog::FileDialogKind::TlsCertificate,
+                            ) {
+                                *target = p.display().to_string();
+                            }
+                        }
+                    });
+                }
+            }
         });
 
         ui.add_space(6.0);
@@ -310,11 +336,25 @@ impl RustSqlGuiApp {
                     });
                     ui.horizontal(|ui| {
                         ui.label("Private Key:");
+                        let key_enabled = !self.server_draft.ssh_use_agent
+                            && self.server_draft.ssh_password.trim().is_empty();
                         ui.add_enabled(
-                            !self.server_draft.ssh_use_agent
-                                && self.server_draft.ssh_password.trim().is_empty(),
+                            key_enabled,
                             egui::TextEdit::singleline(&mut self.server_draft.ssh_private_key),
                         );
+                        if ui
+                            .add_enabled(
+                                key_enabled,
+                                crate::gui::theme::subtle_button(&theme, "Browse..."),
+                            )
+                            .clicked()
+                        {
+                            if let Some(p) = crate::gui::file_dialog::pick_native_path(
+                                &crate::gui::file_dialog::FileDialogKind::SshPrivateKey,
+                            ) {
+                                self.server_draft.ssh_private_key = p.display().to_string();
+                            }
+                        }
                         ui.checkbox(
                             &mut self.server_draft.ssh_private_key_with_passphrase,
                             "Passphrase",

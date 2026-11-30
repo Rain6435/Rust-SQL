@@ -65,6 +65,7 @@ tokio-util = { version = "0.7", features = ["compat"] }
 scylla = { version = "1.10", default-features = false, features = ["rustls-023"] }
 rpassword = "7"
 sqlparser = "0.64.0"
+rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 
 [dev-dependencies]
 futures = "0.3"

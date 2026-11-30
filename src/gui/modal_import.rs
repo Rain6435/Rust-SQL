@@ -116,15 +116,29 @@ impl RustSqlGuiApp {
                             ui.add(
                                 egui::TextEdit::singleline(&mut st.path)
                                     .hint_text("/path/to/data.csv")
-                                    .desired_width(340.0),
+                                    .desired_width(290.0),
                             );
-                            load = crate::gui::icons::icon_subtle_button(
+                            if ui
+                                .add(crate::gui::theme::subtle_button(&theme, "Browse..."))
+                                .clicked()
+                            {
+                                if let Some(path) = crate::gui::file_dialog::pick_native_path(
+                                    &crate::gui::file_dialog::FileDialogKind::ImportData,
+                                ) {
+                                    st.path = path.display().to_string();
+                                    load = true;
+                                }
+                            }
+                            if crate::gui::icons::icon_subtle_button(
                                 ui,
                                 &theme,
                                 crate::gui::icons::IconKind::FolderOpen,
                                 "Load",
                             )
-                            .clicked();
+                            .clicked()
+                            {
+                                load = true;
+                            }
                         });
                         ui.horizontal(|ui| {
                             ui.label("Target table:");
