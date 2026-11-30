@@ -22,6 +22,7 @@ pub mod safety;
 pub mod servers;
 pub mod sql_formatter;
 pub mod sql_identifier;
+pub mod table_browse;
 pub mod tunnel;
 pub mod updater;
 pub mod validators;

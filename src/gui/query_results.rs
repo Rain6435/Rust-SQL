@@ -302,6 +302,7 @@ impl RustSqlGuiApp {
                 ui.add_space(4.0);
                 if idx == 0 {
                     self.render_grid_edit_bar(ui, res);
+                    self.render_server_browse_bar(ui, res);
                     ui.add_space(4.0);
                 }
 
@@ -310,7 +311,12 @@ impl RustSqlGuiApp {
                     continue;
                 }
 
-                let cols: Vec<String> = res.fields.iter().map(|f| f.name.clone()).collect();
+                let mut cols: Vec<String> = res.fields.iter().map(|f| f.name.clone()).collect();
+                if idx == 0 && !self.cell_inspector.pinned_columns.is_empty() {
+                    let pinned = &self.cell_inspector.pinned_columns;
+                    cols.sort_by_key(|c| !pinned.contains(c));
+                }
+                let pk_col = self.grid_edit.session.pk_column.trim().to_string();
                 egui::Frame::new()
                     .fill(theme.bg_surface)
                     .stroke(Stroke::new(1.0, theme.border_hairline))
@@ -324,12 +330,22 @@ impl RustSqlGuiApp {
 
                         for _ in &cols {
                             builder =
-                                builder.column(Column::initial(130.0).at_least(40.0).clip(true));
+                                builder.column(Column::initial(140.0).at_least(50.0).clip(true));
                         }
 
                         builder
-                            .header(24.0, |mut header| {
+                            .header(32.0, |mut header| {
                                 for col_name in &cols {
+                                    let field_meta =
+                                        res.fields.iter().find(|f| &f.name == col_name);
+                                    let data_type = field_meta
+                                        .and_then(|f| f.data_type.as_deref())
+                                        .unwrap_or("");
+                                    let not_null =
+                                        field_meta.and_then(|f| f.nullable) == Some(false);
+                                    let is_pk = !pk_col.is_empty() && col_name == &pk_col;
+                                    let is_pinned =
+                                        self.cell_inspector.pinned_columns.contains(col_name);
                                     header.col(|ui| {
                                         let (sort_indicator, is_sorted) =
                                             match &self.result_sort_col {
@@ -350,30 +366,72 @@ impl RustSqlGuiApp {
                                         } else {
                                             theme.text_primary
                                         };
-                                        if ui
-                                            .add(
-                                                egui::Button::new(
-                                                    RichText::new(format!(
-                                                        "{col_name}{sort_indicator}"
-                                                    ))
-                                                    .strong()
-                                                    .color(col_color),
-                                                )
-                                                .frame(false),
-                                            )
-                                            .clicked()
-                                        {
-                                            let next_dir = match &self.result_sort_col {
-                                                Some((c, SortDirection::Ascending))
-                                                    if c == col_name =>
+                                        ui.horizontal(|ui| {
+                                            if idx == 0 {
+                                                let pin_txt = if is_pinned { "●" } else { "○" };
+                                                if ui
+                                                    .small_button(pin_txt)
+                                                    .on_hover_text(if is_pinned {
+                                                        "Unpin column"
+                                                    } else {
+                                                        "Pin column left"
+                                                    })
+                                                    .clicked()
                                                 {
-                                                    SortDirection::Descending
+                                                    if !self
+                                                        .cell_inspector
+                                                        .pinned_columns
+                                                        .remove(col_name)
+                                                    {
+                                                        self.cell_inspector
+                                                            .pinned_columns
+                                                            .insert(col_name.clone());
+                                                    }
                                                 }
-                                                _ => SortDirection::Ascending,
-                                            };
-                                            self.result_sort_col =
-                                                Some((col_name.clone(), next_dir));
-                                        }
+                                            }
+                                            if ui
+                                                .add(
+                                                    egui::Button::new(
+                                                        RichText::new(format!(
+                                                            "{col_name}{sort_indicator}"
+                                                        ))
+                                                        .strong()
+                                                        .color(col_color),
+                                                    )
+                                                    .frame(false),
+                                                )
+                                                .clicked()
+                                            {
+                                                let next_dir = match &self.result_sort_col {
+                                                    Some((c, SortDirection::Ascending))
+                                                        if c == col_name =>
+                                                    {
+                                                        SortDirection::Descending
+                                                    }
+                                                    _ => SortDirection::Ascending,
+                                                };
+                                                self.result_sort_col =
+                                                    Some((col_name.clone(), next_dir));
+                                            }
+                                            if is_pk {
+                                                badge_pill(ui, "PK", theme.semantic_warn);
+                                            }
+                                            if !data_type.is_empty() {
+                                                ui.label(
+                                                    RichText::new(data_type)
+                                                        .small()
+                                                        .monospace()
+                                                        .color(theme.text_muted),
+                                                );
+                                            }
+                                            if not_null {
+                                                ui.label(
+                                                    RichText::new("NN")
+                                                        .small()
+                                                        .color(theme.accent_secondary),
+                                                );
+                                            }
+                                        });
                                     });
                                 }
                             })
@@ -435,6 +493,10 @@ impl RustSqlGuiApp {
                                                 self.grid_edit.editing_cell =
                                                     Some((row_idx, col_name.clone(), init, is_null));
                                             } else if idx == 0 && resp.clicked() {
+                                                self.cell_inspector.selected_row =
+                                                    Some(row_data.clone());
+                                                self.cell_inspector.selected_col =
+                                                    Some(col_name.clone());
                                                 if ui.input(|i| i.modifiers.shift) {
                                                     if let Some(&(ar, ac)) =
                                                         self.grid_edit.session.selected_cells.iter().next()
@@ -455,6 +517,14 @@ impl RustSqlGuiApp {
                                                 }
                                             }
                                             resp.context_menu(|ui| {
+                                                if ui.button("Inspect Row").clicked() {
+                                                    self.cell_inspector.selected_row =
+                                                        Some(row_data.clone());
+                                                    self.cell_inspector.selected_col =
+                                                        Some(col_name.clone());
+                                                    self.cell_inspector.open = true;
+                                                    ui.close();
+                                                }
                                                 if !is_null && ui.button("Copy Cell").clicked() {
                                                     write_clipboard_text(&display_text);
                                                     self.store.status =

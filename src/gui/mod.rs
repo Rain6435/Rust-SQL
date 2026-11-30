@@ -7,6 +7,7 @@ pub mod async_dispatch_meta;
 pub mod async_dispatch_query;
 pub mod async_dispatch_tools;
 pub mod async_ops;
+pub mod cell_inspector;
 pub mod completion;
 pub mod file_dialog;
 pub mod grid_edit_ui;
@@ -150,6 +151,8 @@ pub struct RustSqlGuiApp {
     pub find_replace: sql_highlight::FindReplaceState,
     /// Inline data grid editing and SQL diff preview state.
     pub grid_edit: grid_edit_ui::GridEditUiState,
+    /// Server-side table browsing and side-panel rich cell/row inspector state.
+    pub cell_inspector: cell_inspector::CellInspectorState,
 }
 
 impl RustSqlGuiApp {
@@ -221,6 +224,7 @@ impl RustSqlGuiApp {
             dba: modal_dba::DbaUiState::default(),
             find_replace: sql_highlight::FindReplaceState::default(),
             grid_edit: grid_edit_ui::GridEditUiState::default(),
+            cell_inspector: cell_inspector::CellInspectorState::default(),
         }
     }
 
@@ -300,6 +304,8 @@ impl eframe::App for RustSqlGuiApp {
             .frame(footer_frame)
             .exact_size(28.0)
             .show(ui, |ui| self.render_footer(ui));
+
+        self.render_cell_inspector_panel(ui);
 
         let central_frame = egui::Frame::new()
             .fill(theme.bg_canvas)
