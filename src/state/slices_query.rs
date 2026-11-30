@@ -45,6 +45,25 @@ pub struct QueryTab {
     /// Paging state when the last result was fetched page by page.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub page: Option<TabPage>,
+    /// Saved server ID this tab is connected to (enables concurrent multi-server tabs).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_id: Option<String>,
+    /// Display name of the server this tab is connected to.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub server_name: Option<String>,
+    /// Adapter/dialect key (`postgresql`, `sqlite`, etc.) for this tab's connection.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub client: Option<String>,
+    /// Whether this tab currently has an open uncommitted manual transaction.
+    #[serde(default)]
+    pub in_transaction: bool,
+    /// Whether this tab executes statements in auto-commit mode.
+    #[serde(default = "default_true")]
+    pub auto_commit: bool,
+}
+
+fn default_true() -> bool {
+    true
 }
 
 /// Paging state of a tab whose result is a single `SELECT` fetched page by page.

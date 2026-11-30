@@ -103,6 +103,31 @@ impl RustSqlGuiApp {
                     self.route = ActiveRoute::ServerManagement;
                 }
             }
+            GuiAsyncEvent::TabConnected {
+                server_id,
+                server_name,
+                client,
+                target_db,
+                result,
+            } => match result {
+                Ok(()) => {
+                    self.store.add_new_query_for_server(
+                        &server_id,
+                        &server_name,
+                        &client,
+                        &target_db,
+                        None,
+                    );
+                    self.store.status = format!("Opened tab on {server_name} / {target_db}");
+                }
+                Err(err) => {
+                    let msg = self.store.record_host_key_challenge(&err, Some(&server_id));
+                    self.store.status = format!("Connection failed: {msg}");
+                }
+            },
+            GuiAsyncEvent::SessionDisconnected { server_id } => {
+                self.store.status = format!("Closed session {server_id}");
+            }
             GuiAsyncEvent::TestConnectionFinished { result } => {
                 self.store.connections.test_connecting = false;
                 match result {

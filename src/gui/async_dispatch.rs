@@ -93,7 +93,12 @@ impl RustSqlGuiApp {
                 .connect_checked(decrypted.clone(), Some(&target_db))
                 .await
             {
-                Ok(()) => Ok(db.connection_mode(&target_db).ok()),
+                Ok(()) => {
+                    let _ = db
+                        .connect_named(&server_id_owned, decrypted.clone(), Some(&target_db))
+                        .await;
+                    Ok(db.connection_mode(&target_db).ok())
+                }
                 Err(e) => Err(e),
             };
             GuiAsyncEvent::Connected {
@@ -105,6 +110,63 @@ impl RustSqlGuiApp {
                 server: decrypted,
                 result,
             }
+        });
+    }
+
+    /// Spawns a concurrent connection to `server_id` in a new tab without closing existing sessions.
+    pub(crate) fn spawn_connect_tab(&mut self, server_id: &str, database_name: Option<&str>) {
+        let Ok(all_servers) = servers::get_all_sync() else {
+            return;
+        };
+        let Some(server) = all_servers.into_iter().find(|s| s.id == server_id) else {
+            return;
+        };
+        let Ok(decrypted) = servers::decrypt_secrets(&server, self.store.key_provider()) else {
+            return;
+        };
+        let db_client = CLIENTS.iter().find(|c| c.key == decrypted.client);
+        let default_db = db_client.and_then(|c| c.default_database.clone());
+        let target_db = database_name
+            .filter(|s| !s.is_empty())
+            .map(str::to_string)
+            .or_else(|| decrypted.database.clone().filter(|s| !s.is_empty()))
+            .or(default_db)
+            .unwrap_or_else(|| "postgres".to_string());
+
+        let server_id_owned = server_id.to_string();
+        let server_name = decrypted.name.clone();
+        let client = decrypted.client.clone();
+        let db_arc = self.async_ops.db.clone();
+        let keys = self.store.keys.clone();
+        let read_only = self.store.read_only_mode;
+        let rt = self.rt.clone();
+        self.store.status = format!("Opening tab on {server_name} ({target_db})...");
+
+        self.async_ops.spawn_event(&rt, async move {
+            let mut db = db_arc.lock().await;
+            db.keys = keys;
+            db.read_only = read_only;
+            let result = db
+                .connect_named(&server_id_owned, decrypted, Some(&target_db))
+                .await;
+            GuiAsyncEvent::TabConnected {
+                server_id: server_id_owned,
+                server_name,
+                client,
+                target_db,
+                result,
+            }
+        });
+    }
+
+    /// Cleanly closes a per-tab named session when no remaining tabs reference `server_id`.
+    pub(crate) fn spawn_disconnect_session(&mut self, server_id: String) {
+        let db_arc = self.async_ops.db.clone();
+        let rt = self.rt.clone();
+        self.async_ops.spawn_event(&rt, async move {
+            let mut db = db_arc.lock().await;
+            db.disconnect_named(&server_id).await;
+            GuiAsyncEvent::SessionDisconnected { server_id }
         });
     }
 

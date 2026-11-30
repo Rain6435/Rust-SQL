@@ -73,7 +73,7 @@ impl RustSqlGuiApp {
                 }
                 if i.consume_shortcut(&ctrl_w) {
                     if let Some(id) = self.store.queries.current_query_id {
-                        self.store.remove_query(id);
+                        self.request_close_tab(id);
                     }
                 }
                 if i.consume_shortcut(&shift_ctrl_enter) {

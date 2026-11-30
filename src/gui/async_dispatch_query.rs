@@ -13,12 +13,15 @@ impl RustSqlGuiApp {
         let Some(query_id) = self.store.queries.current_query_id else {
             return;
         };
-        let Some((db_name, is_executing)) = self
-            .store
-            .queries
-            .queries_by_id
-            .get(&query_id)
-            .map(|q| (q.database.clone(), q.is_executing))
+        let Some((db_name, is_executing, session_key, tab_client)) =
+            self.store.queries.queries_by_id.get(&query_id).map(|q| {
+                (
+                    q.database.clone(),
+                    q.is_executing,
+                    q.server_id.clone(),
+                    q.client.clone(),
+                )
+            })
         else {
             return;
         };
@@ -50,12 +53,14 @@ impl RustSqlGuiApp {
             }
         };
 
-        let client = self
-            .store
-            .connections
-            .server
-            .as_ref()
-            .map(|s| s.client.clone())
+        let client = tab_client
+            .or_else(|| {
+                self.store
+                    .connections
+                    .server
+                    .as_ref()
+                    .map(|s| s.client.clone())
+            })
             .unwrap_or_default();
         let policy = self.store.history_policy();
         let display_sql = (!params.is_empty() && policy.store_bound_values)
@@ -106,7 +111,9 @@ impl RustSqlGuiApp {
                         page: None,
                     };
                 }
-                db.adapter_key().unwrap_or(&client).to_string()
+                db.adapter_key_for_session(session_key.as_deref())
+                    .unwrap_or(&client)
+                    .to_string()
             };
 
             let select = pageable_select(&sql_owned, &adapter_key);
@@ -117,7 +124,12 @@ impl RustSqlGuiApp {
 
             let prepared = {
                 let db = db_arc.lock().await;
-                db.prepare_cancellable_query_with_params(&db_name, &exec_sql, &params)
+                db.prepare_cancellable_query_for_session(
+                    session_key.as_deref(),
+                    &db_name,
+                    &exec_sql,
+                    &params,
+                )
             };
 
             let exec_res = match prepared {
@@ -196,7 +208,8 @@ impl RustSqlGuiApp {
         let Some(tab) = self.store.current_query() else {
             return;
         };
-        let (db_name, query_id) = (tab.database.clone(), tab.id);
+        let (db_name, query_id, session_key) =
+            (tab.database.clone(), tab.id, tab.server_id.clone());
         let Some(page) = tab.page.clone() else {
             return;
         };
@@ -208,12 +221,20 @@ impl RustSqlGuiApp {
         self.store.status = "Loading more rows...".to_string();
         self.async_ops.spawn_event(&rt, async move {
             let db = db_arc.lock().await;
-            let adapter_key = db.adapter_key().unwrap_or_default().to_string();
+            let adapter_key = db
+                .adapter_key_for_session(session_key.as_deref())
+                .unwrap_or_default()
+                .to_string();
             let result = match pageable_select(&page.query, &adapter_key) {
                 Some(select) => {
                     let sql = page_sql(&select, cursor);
                     match db
-                        .execute_query_with_params(&db_name, &sql, &page.params)
+                        .execute_query_for_session(
+                            session_key.as_deref(),
+                            &db_name,
+                            &sql,
+                            &page.params,
+                        )
                         .await
                     {
                         Ok(mut results) => match results.pop() {

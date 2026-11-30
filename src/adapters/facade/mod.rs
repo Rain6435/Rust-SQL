@@ -6,6 +6,7 @@ pub mod connection_scripts;
 pub mod db_facade;
 pub mod db_facade_queries;
 pub mod import;
+pub mod multi_session;
 pub mod paging;
 
 pub use connection::DatabaseConnection;

@@ -44,6 +44,24 @@ pub enum GuiAsyncEvent {
         /// Whether to navigate back to the server management screen.
         return_to_servers: bool,
     },
+    /// Completed concurrent per-tab connection to an additional saved server/database.
+    TabConnected {
+        /// Saved server ID.
+        server_id: String,
+        /// Server display name.
+        server_name: String,
+        /// Adapter/dialect key.
+        client: String,
+        /// Target database name.
+        target_db: String,
+        /// Connection outcome.
+        result: Result<(), DbCoreError>,
+    },
+    /// Completed disconnect of a single per-tab named session.
+    SessionDisconnected {
+        /// Server session ID that was closed.
+        server_id: String,
+    },
     /// Completed isolated connection test from the Server modal.
     TestConnectionFinished {
         /// `Ok(())` or typed/string error (may carry an SSH host-key challenge).

@@ -8,6 +8,47 @@ use std::time::Instant;
 impl AppStore {
     /// Creates and activates a new query tab for `database` (optionally named after `table`).
     pub fn add_new_query(&mut self, database: &str, table: Option<&str>) -> u64 {
+        let (server_id, server_name, client) = self
+            .connections
+            .server
+            .as_ref()
+            .map(|s| {
+                (
+                    Some(s.id.clone()),
+                    Some(s.name.clone()),
+                    Some(s.client.clone()),
+                )
+            })
+            .unwrap_or((None, None, None));
+        self.add_new_query_inner(server_id, server_name, client, database, table)
+    }
+
+    /// Creates and activates a new query tab bound to a specific server and database.
+    pub fn add_new_query_for_server(
+        &mut self,
+        server_id: &str,
+        server_name: &str,
+        client: &str,
+        database: &str,
+        table: Option<&str>,
+    ) -> u64 {
+        self.add_new_query_inner(
+            Some(server_id.to_string()),
+            Some(server_name.to_string()),
+            Some(client.to_string()),
+            database,
+            table,
+        )
+    }
+
+    fn add_new_query_inner(
+        &mut self,
+        server_id: Option<String>,
+        server_name: Option<String>,
+        client: Option<String>,
+        database: &str,
+        table: Option<&str>,
+    ) -> u64 {
         let new_id = self.queries.last_created_id + 1;
         let name = match table.filter(|t| !t.is_empty()) {
             Some(t) => format!("{database} / {t} #{new_id}"),
@@ -32,6 +73,11 @@ impl AppStore {
             result_items_per_page: self.queries.result_items_per_page,
             execution_time: None,
             page: None,
+            server_id,
+            server_name,
+            client,
+            in_transaction: false,
+            auto_commit: true,
         };
         self.queries.last_created_id = new_id;
         self.queries.current_query_id = Some(new_id);
