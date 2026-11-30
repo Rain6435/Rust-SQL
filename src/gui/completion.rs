@@ -19,10 +19,9 @@ impl RustSqlGuiApp {
         cursor: usize,
         explicit: bool,
     ) {
-        let rt = self.rt.clone();
-        rt.block_on(self.store.load_completion_columns(db, text));
         let c = self.store.completions(db, text, cursor, explicit);
         self.completion = (!c.items.is_empty()).then_some(c);
+        self.spawn_load_completion_columns(db, text, cursor, explicit);
     }
 
     /// Draws the suggestions. Returns the label to insert (clicked, or the first on Tab).

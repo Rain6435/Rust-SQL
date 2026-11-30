@@ -1,6 +1,6 @@
 //! File Save/Open/Export modals, Destructive Query Safety warning modal, and Software Update modal.
 
-use crate::core::updater::{perform_self_update, UpdateCheckResult};
+use crate::core::updater::UpdateCheckResult;
 use crate::gui::icons::{icon_primary_button, paint_icon_ui, IconKind};
 use crate::gui::theme::{danger_button, modal_section, subtle_button};
 use crate::gui::RustSqlGuiApp;
@@ -283,9 +283,7 @@ impl RustSqlGuiApp {
                                 )
                                 .clicked()
                                 {
-                                    let rt = self.rt.clone();
-                                    self.update_apply_message =
-                                        Some(rt.block_on(perform_self_update(info)));
+                                    self.spawn_self_update(info.clone());
                                 }
                             }
                             Err(err) => {

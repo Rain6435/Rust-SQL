@@ -225,10 +225,7 @@ impl RustSqlGuiApp {
                                         .add(subtle_button(&theme, "Load more"))
                                         .clicked()
                                     {
-                                        let rt = self.rt.clone();
-                                        if let Err(e) = rt.block_on(self.store.fetch_more_rows()) {
-                                            self.store.status = e;
-                                        }
+                                        self.spawn_fetch_more_rows();
                                     }
                                 } else {
                                     ui.label(

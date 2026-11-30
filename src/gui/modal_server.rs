@@ -88,8 +88,7 @@ impl RustSqlGuiApp {
                 ui.horizontal(|ui| {
                     if icon_subtle_button(ui, &theme, IconKind::Play, "Test").clicked() {
                         let srv = self.server_draft.to_server();
-                        let rt = self.rt.clone();
-                        let _ = rt.block_on(self.store.test_connection(srv));
+                        self.spawn_test_connection(srv);
                     }
                     let is_new = self.server_draft.id.trim().is_empty();
                     if !is_new

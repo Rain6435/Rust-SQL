@@ -287,10 +287,7 @@ impl RustSqlGuiApp {
                     }
                     if icon_subtle_button(ui, &theme, IconKind::Diagram, "ERD").clicked() {
                         if let Some(db) = self.store.current_database() {
-                            let rt = self.rt.clone();
-                            if let Ok(erd) = rt.block_on(self.store.generate_database_erd(&db)) {
-                                self.erd_modal_diagram = Some(erd);
-                            }
+                            self.spawn_generate_erd(&db);
                         }
                     }
                     if icon_subtle_button(ui, &theme, IconKind::Import, "Import")
@@ -321,8 +318,7 @@ impl RustSqlGuiApp {
                                 .inner
                                 .clicked()
                             {
-                                let rt = self.rt.clone();
-                                let _ = rt.block_on(self.store.cancel_query(qid));
+                                self.spawn_cancel_query(qid);
                             }
                         } else if icon_subtle_button(ui, &theme, IconKind::Trash, "Clear").clicked()
                         {

@@ -1,5 +1,12 @@
 //! Native cross-platform Desktop GUI powered by `eframe` / `egui`.
 
+pub mod async_apply;
+pub mod async_apply_meta;
+pub mod async_dispatch;
+pub mod async_dispatch_meta;
+pub mod async_dispatch_query;
+pub mod async_dispatch_tools;
+pub mod async_ops;
 pub mod completion;
 pub mod header_footer;
 pub mod icons;
@@ -124,6 +131,8 @@ pub struct RustSqlGuiApp {
     pub import_modal: Option<modal_import::ImportModalState>,
     /// Cached GPU texture handle for the application logo.
     pub logo_texture: Option<egui::TextureHandle>,
+    /// Non-blocking channel bridge to background Tokio database tasks.
+    pub async_ops: async_ops::GuiAsyncBridge,
 }
 
 impl RustSqlGuiApp {
@@ -173,6 +182,7 @@ impl RustSqlGuiApp {
             import_modal: None,
             completion: None,
             logo_texture: None,
+            async_ops: async_ops::GuiAsyncBridge::new(),
         }
     }
 
@@ -204,6 +214,7 @@ impl RustSqlGuiApp {
 impl eframe::App for RustSqlGuiApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         let ctx = ui.ctx().clone();
+        self.poll_async_events(&ctx);
         let theme = self.current_theme();
         let zoom = self
             .store

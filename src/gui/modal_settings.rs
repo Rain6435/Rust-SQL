@@ -337,8 +337,7 @@ impl RustSqlGuiApp {
                                 }
                             }
                             if ui.add(subtle_button(&theme, "Cancel")).clicked() {
-                                let rt = self.rt.clone();
-                                rt.block_on(self.store.disconnect());
+                                self.spawn_disconnect(false);
                             }
                         });
                     });

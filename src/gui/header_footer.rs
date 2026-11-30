@@ -2,7 +2,6 @@
 
 use crate::common::types::ConnectionMode;
 use crate::core::sql_formatter::format_sql;
-use crate::core::updater::check_for_updates;
 use crate::gui::{ActiveRoute, RustSqlGuiApp};
 use eframe::egui::{self, Key, KeyboardShortcut, Modifiers, RichText};
 
@@ -118,14 +117,9 @@ impl RustSqlGuiApp {
         self.execute_sql_confirmed(&sql);
     }
 
-    /// Executes `sql` in the active query tab and refreshes database/table metadata if needed.
+    /// Executes `sql` in the active query tab asynchronously without blocking the UI thread.
     pub(crate) fn execute_sql_confirmed(&mut self, sql: &str) {
-        let rt = self.rt.clone();
-        let _ = rt.block_on(self.store.execute_query_if_needed(sql, false));
-        if let Some(db) = self.store.current_database() {
-            let _ = rt.block_on(self.store.fetch_databases_if_needed());
-            let _ = rt.block_on(self.store.fetch_tables_if_needed(&db));
-        }
+        self.spawn_execute_query(sql, false);
     }
 
     /// Formats the SQL query in the currently active editor tab.
@@ -141,28 +135,14 @@ impl RustSqlGuiApp {
         }
     }
 
-    /// Connects to `server_id` (and optional `db_name`) and transitions to [`ActiveRoute::QueryBrowser`].
+    /// Connects to `server_id` (and optional `db_name`) asynchronously and transitions to [`ActiveRoute::QueryBrowser`].
     pub(crate) fn connect_to_server(
         &mut self,
         server_id: &str,
         db_name: Option<&str>,
         passphrase: Option<String>,
     ) {
-        let rt = self.rt.clone();
-        if rt
-            .block_on(self.store.connect(server_id, db_name, false, passphrase))
-            .is_ok()
-        {
-            self.route = ActiveRoute::QueryBrowser(server_id.to_string());
-            if let Some(db) = self.store.current_database() {
-                self.expanded_databases.insert(db.clone());
-                let _ = rt.block_on(self.store.fetch_databases_if_needed());
-                let _ = rt.block_on(self.store.fetch_schemas_if_needed(&db));
-                let _ = rt.block_on(self.store.fetch_tables_if_needed(&db));
-                let _ = rt.block_on(self.store.fetch_views_if_needed(&db));
-                let _ = rt.block_on(self.store.fetch_routines_if_needed(&db));
-            }
-        }
+        self.spawn_connect(server_id, db_name, false, passphrase);
     }
 
     /// Renders the application menu bar and breadcrumb navigation header.
@@ -232,9 +212,7 @@ impl RustSqlGuiApp {
             });
             ui.menu_button("Help", |ui| {
                 if ui.button("Check for Updates").clicked() {
-                    let rt = self.rt.clone();
-                    self.update_apply_message = None;
-                    self.update_modal_state = Some(rt.block_on(check_for_updates()));
+                    self.spawn_check_updates();
                     ui.close();
                 }
                 if ui.button("Keyboard Shortcuts").clicked() {
@@ -319,9 +297,7 @@ impl RustSqlGuiApp {
                         )
                         .clicked()
                         {
-                            let rt = self.rt.clone();
-                            rt.block_on(self.store.disconnect());
-                            self.route = ActiveRoute::ServerManagement;
+                            self.spawn_disconnect(true);
                         }
                         if crate::gui::icons::icon_subtle_button(
                             ui,
@@ -333,8 +309,7 @@ impl RustSqlGuiApp {
                         {
                             let sid = server_id.clone();
                             let db = self.store.current_database().unwrap_or_default();
-                            let rt = self.rt.clone();
-                            let _ = rt.block_on(self.store.reconnect(&sid, &db));
+                            self.spawn_connect(&sid, Some(&db), true, None);
                         }
                     });
                 }
@@ -350,6 +325,10 @@ impl RustSqlGuiApp {
                 crate::gui::query_results::render_emulated_banner(ui);
             } else if matches!(self.route, ActiveRoute::QueryBrowser(_)) {
                 crate::gui::theme::badge_pill(ui, "LIVE", theme.semantic_ok);
+            }
+
+            if self.async_ops.in_flight > 0 {
+                ui.spinner();
             }
 
             if !self.store.status.is_empty() {

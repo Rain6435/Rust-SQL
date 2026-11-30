@@ -6,8 +6,7 @@
 
 use crate::common::types::ListTableResult;
 use crate::core::import::{
-    mapping_slots, mappings_from_slots, parse, ColumnMapping, ImportData, ImportRequest,
-    PREVIEW_ROWS,
+    mapping_slots, mappings_from_slots, parse, ColumnMapping, ImportData, PREVIEW_ROWS,
 };
 use crate::core::params::ParamValue;
 use crate::gui::RustSqlGuiApp;
@@ -35,12 +34,12 @@ pub struct ImportModalState {
 }
 
 impl ImportModalState {
-    fn remap(&mut self) {
+    pub(crate) fn remap(&mut self) {
         let Some(data) = &self.data else { return };
         self.mapping = mapping_slots(&data.columns, &self.target_columns);
     }
 
-    fn mappings(&self) -> Vec<ColumnMapping> {
+    pub(crate) fn mappings(&self) -> Vec<ColumnMapping> {
         mappings_from_slots(&self.mapping)
     }
 }
@@ -79,42 +78,11 @@ impl RustSqlGuiApp {
     }
 
     fn import_select_table(&mut self, db: &str, table: ListTableResult) {
-        let cols = self.rt.block_on(self.store.db.list_table_columns(
-            db,
-            &table.name,
-            table.schema.as_deref(),
-        ));
-        let Some(st) = self.import_modal.as_mut() else {
-            return;
-        };
-        match cols {
-            Ok(cols) => st.target_columns = cols.into_iter().map(|c| c.column_name).collect(),
-            Err(e) => st.message = Some(Err(e)),
-        }
-        st.table = Some(table);
-        st.remap();
+        self.spawn_import_columns(db, table);
     }
 
     fn import_run(&mut self, db: &str) {
-        let Some(st) = self.import_modal.as_ref() else {
-            return;
-        };
-        let (Some(data), Some(table)) = (&st.data, &st.table) else {
-            return;
-        };
-        let mappings = st.mappings();
-        let req = ImportRequest {
-            table: &table.name,
-            schema: table.schema.as_deref(),
-            mappings: &mappings,
-            data,
-            confirmed: st.confirmed,
-        };
-        let res = self.rt.block_on(self.store.db.import_rows(db, req));
-        let msg = res.map(|r| format!("Imported {} rows into {}.", r.rows_inserted, table.name));
-        if let Some(st) = self.import_modal.as_mut() {
-            st.message = Some(msg);
-        }
+        self.spawn_import_run(db);
     }
 
     /// Renders the import modal when it is open.

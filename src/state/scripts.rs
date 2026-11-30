@@ -18,6 +18,7 @@ impl AppStore {
         let dialect = self
             .db
             .adapter_key()
+            .or_else(|| self.connections.server.as_ref().map(|s| s.client.as_str()))
             .map(SqlDialect::from_adapter_key)
             .unwrap_or(SqlDialect::Generic);
         analyze_script(query_text, dialect, self.read_only_mode)

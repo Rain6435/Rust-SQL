@@ -17,7 +17,7 @@ impl AppStore {
         };
     }
 
-    fn reset_metadata_for_server_connection(&mut self) {
+    pub(crate) fn reset_metadata_for_server_connection(&mut self) {
         self.databases = DatabaseState::default();
         self.schemas = SchemaState::default();
         self.tables = TableState::default();
