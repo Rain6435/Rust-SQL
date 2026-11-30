@@ -146,6 +146,7 @@ impl RustSqlGuiApp {
             Stroke::new(1.0, theme.border_hairline)
         };
         let mut cursor = None;
+        let mut selection_slice: Option<String> = None;
         egui::Frame::new()
             .fill(theme.bg_surface)
             .stroke(editor_stroke)
@@ -168,7 +169,14 @@ impl RustSqlGuiApp {
                             "Write your SQL query here... (Ctrl+Space: suggestions, Tab: accept)",
                         )
                         .show(ui);
-                    cursor = output.cursor_range.map(|r| r.primary.index.0);
+                    if let Some(r) = output.cursor_range {
+                        let p = r.primary.index.0;
+                        let s = r.secondary.index.0;
+                        cursor = Some(p);
+                        selection_slice =
+                            crate::core::sql_identifier::selected_sql_slice(&sql_text, p, s)
+                                .map(str::to_string);
+                    }
                 };
                 if self.wrap_contents {
                     draw_editor(ui);
@@ -179,9 +187,15 @@ impl RustSqlGuiApp {
                 }
             });
 
+        if cursor.is_some() {
+            self.editor_cursor_char = cursor;
+        }
         let changed = sql_text != query_tab.query;
-        if changed {
-            self.store.update_query_if_needed(&sql_text, None, None);
+        let sel_str = selection_slice.as_deref().unwrap_or("");
+        let sel_changed = cursor.is_some() && sel_str != query_tab.selected_query;
+        if changed || sel_changed {
+            self.store
+                .update_query_if_needed(&sql_text, Some(sel_str), None);
         }
         if let (Some(cursor), true) = (cursor, changed || explicit) {
             self.refresh_completions(&query_tab.database, &sql_text, cursor, explicit);
@@ -325,15 +339,34 @@ impl RustSqlGuiApp {
                             self.store.update_query_if_needed("", Some(""), None);
                         }
 
+                        let has_selection = !query_tab.selected_query.trim().is_empty();
+                        let (exec_label, exec_tip) = if has_selection {
+                            (
+                                "Execute Selection",
+                                "Execute highlighted SQL selection (Ctrl+Enter / Ctrl+R)",
+                            )
+                        } else {
+                            ("Execute", "Execute full SQL script (Ctrl+Enter / Ctrl+R)")
+                        };
                         if ui
                             .add_enabled_ui(!query_tab.is_executing, |ui| {
-                                icon_primary_button(ui, &theme, IconKind::Play, "Execute")
+                                icon_primary_button(ui, &theme, IconKind::Play, exec_label)
                             })
                             .inner
-                            .on_hover_text("Execute query or selection (Ctrl+Enter / Ctrl+R)")
+                            .on_hover_text(exec_tip)
                             .clicked()
                         {
                             self.trigger_execute_current_query();
+                        }
+                        if ui
+                            .add_enabled_ui(!query_tab.is_executing, |ui| {
+                                icon_subtle_button(ui, &theme, IconKind::Play, "Run Stmt")
+                            })
+                            .inner
+                            .on_hover_text("Execute statement at cursor (Shift+Ctrl+Enter)")
+                            .clicked()
+                        {
+                            self.trigger_execute_statement_at_cursor();
                         }
                     });
                 });

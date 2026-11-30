@@ -133,6 +133,8 @@ pub struct RustSqlGuiApp {
     pub logo_texture: Option<egui::TextureHandle>,
     /// Non-blocking channel bridge to background Tokio database tasks.
     pub async_ops: async_ops::GuiAsyncBridge,
+    /// Last known character cursor index in the active SQL editor.
+    pub editor_cursor_char: Option<usize>,
 }
 
 impl RustSqlGuiApp {
@@ -183,6 +185,7 @@ impl RustSqlGuiApp {
             completion: None,
             logo_texture: None,
             async_ops: async_ops::GuiAsyncBridge::new(),
+            editor_cursor_char: None,
         }
     }
 

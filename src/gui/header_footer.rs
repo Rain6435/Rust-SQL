@@ -12,6 +12,8 @@ impl RustSqlGuiApp {
         let ctrl_t = KeyboardShortcut::new(Modifiers::COMMAND, Key::T);
         let ctrl_w = KeyboardShortcut::new(Modifiers::COMMAND, Key::W);
         let ctrl_enter = KeyboardShortcut::new(Modifiers::COMMAND, Key::Enter);
+        let shift_ctrl_enter =
+            KeyboardShortcut::new(Modifiers::COMMAND | Modifiers::SHIFT, Key::Enter);
         let ctrl_r = KeyboardShortcut::new(Modifiers::COMMAND, Key::R);
         let ctrl_i = KeyboardShortcut::new(Modifiers::COMMAND, Key::I);
         let ctrl_s = KeyboardShortcut::new(Modifiers::COMMAND, Key::S);
@@ -74,7 +76,9 @@ impl RustSqlGuiApp {
                         self.store.remove_query(id);
                     }
                 }
-                if i.consume_shortcut(&ctrl_enter) || i.consume_shortcut(&ctrl_r) {
+                if i.consume_shortcut(&shift_ctrl_enter) {
+                    self.trigger_execute_statement_at_cursor();
+                } else if i.consume_shortcut(&ctrl_enter) || i.consume_shortcut(&ctrl_r) {
                     self.trigger_execute_current_query();
                 }
                 if i.consume_shortcut(&ctrl_i) {
@@ -99,7 +103,20 @@ impl RustSqlGuiApp {
         }
     }
 
-    /// Runs safety analysis on the active query and either prompts for confirmation or executes it.
+    /// Runs safety analysis on `sql` and either prompts for confirmation or executes it.
+    fn run_with_safety_check(&mut self, sql: String) {
+        if sql.trim().is_empty() {
+            return;
+        }
+        let safety = self.store.check_query_safety(&sql);
+        if !self.store.read_only_mode && safety.requires_confirmation {
+            self.pending_safety_confirm = Some((sql, safety));
+            return;
+        }
+        self.execute_sql_confirmed(&sql);
+    }
+
+    /// Runs safety analysis on the active selection (or full script) and executes it.
     pub(crate) fn trigger_execute_current_query(&mut self) {
         let Some(q) = self.store.current_query() else {
             return;
@@ -109,12 +126,27 @@ impl RustSqlGuiApp {
         } else {
             q.query.clone()
         };
-        let safety = self.store.check_query_safety(&sql);
-        if !self.store.read_only_mode && safety.requires_confirmation {
-            self.pending_safety_confirm = Some((sql, safety));
+        self.run_with_safety_check(sql);
+    }
+
+    /// Executes the semicolon-delimited SQL statement around the active editor cursor.
+    pub(crate) fn trigger_execute_statement_at_cursor(&mut self) {
+        let Some(q) = self.store.current_query() else {
             return;
-        }
-        self.execute_sql_confirmed(&sql);
+        };
+        let cursor = self.editor_cursor_char.unwrap_or(0);
+        let sql = crate::core::sql_identifier::statement_at_cursor(&q.query, cursor)
+            .map(str::to_string)
+            .unwrap_or_else(|| q.query.clone());
+        self.run_with_safety_check(sql);
+    }
+
+    /// Executes the entire SQL buffer of the active tab regardless of text selection.
+    pub(crate) fn trigger_execute_full_script(&mut self) {
+        let Some(q) = self.store.current_query() else {
+            return;
+        };
+        self.run_with_safety_check(q.query.clone());
     }
 
     /// Executes `sql` in the active query tab asynchronously without blocking the UI thread.
@@ -176,8 +208,22 @@ impl RustSqlGuiApp {
                 }
             });
             ui.menu_button("Query", |ui| {
-                if ui.button("Execute (Ctrl+Enter / Ctrl+R)").clicked() {
+                if ui
+                    .button("Execute Selection / Script (Ctrl+Enter / Ctrl+R)")
+                    .clicked()
+                {
                     self.trigger_execute_current_query();
+                    ui.close();
+                }
+                if ui
+                    .button("Execute Statement at Cursor (Shift+Ctrl+Enter)")
+                    .clicked()
+                {
+                    self.trigger_execute_statement_at_cursor();
+                    ui.close();
+                }
+                if ui.button("Execute Full Script").clicked() {
+                    self.trigger_execute_full_script();
                     ui.close();
                 }
             });
