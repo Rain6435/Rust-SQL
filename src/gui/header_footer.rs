@@ -256,6 +256,17 @@ impl RustSqlGuiApp {
                     ui.close();
                 }
             });
+            ui.menu_button("Tools", |ui| {
+                if ui.button("Server Activity & Diagnostics").clicked() {
+                    self.dba.show_activity = true;
+                    self.spawn_refresh_activity();
+                    ui.close();
+                }
+                if ui.button("Dump & Restore Database").clicked() {
+                    self.dba.show_dump_restore = true;
+                    ui.close();
+                }
+            });
             ui.menu_button("Help", |ui| {
                 if ui.button("Check for Updates").clicked() {
                     self.spawn_check_updates();

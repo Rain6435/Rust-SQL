@@ -69,7 +69,7 @@ pub struct FieldInfo {
 }
 
 /// Result of executing a single SQL statement.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct QueryRowResult {
     /// Statement command classification (`SELECT`, `INSERT`, `UPDATE`, `DELETE`, `EXPLAIN`, etc.).

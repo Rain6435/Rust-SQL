@@ -7,6 +7,7 @@ pub mod completion;
 pub mod config;
 pub mod connection_string;
 pub mod crypto;
+pub mod dba;
 pub mod errors;
 pub mod export;
 pub mod filters;

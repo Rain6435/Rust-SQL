@@ -11,6 +11,7 @@ pub mod completion;
 pub mod header_footer;
 pub mod icons;
 pub mod logo;
+pub mod modal_dba;
 pub mod modal_host_keys;
 pub mod modal_import;
 pub mod modal_server;
@@ -138,6 +139,8 @@ pub struct RustSqlGuiApp {
     pub editor_cursor_char: Option<usize>,
     /// Tab ID awaiting user confirmation to close while an uncommitted transaction is open.
     pub pending_close_tx_tab: Option<u64>,
+    /// DBA Server Activity Monitor and Dump/Restore modal state.
+    pub dba: modal_dba::DbaUiState,
 }
 
 impl RustSqlGuiApp {
@@ -190,6 +193,7 @@ impl RustSqlGuiApp {
             async_ops: async_ops::GuiAsyncBridge::new(),
             editor_cursor_char: None,
             pending_close_tx_tab: None,
+            dba: modal_dba::DbaUiState::default(),
         }
     }
 
@@ -205,6 +209,7 @@ impl RustSqlGuiApp {
         self.render_bookmarks_stats_erd_modals(ctx);
         self.render_import_modal(ctx);
         self.render_close_tx_tab_modal(ctx);
+        self.render_dba_modals(ctx);
     }
     /// Returns the active [`theme::AppTheme`] based on the user's dark-mode preference.
     pub fn current_theme(&self) -> theme::AppTheme {
