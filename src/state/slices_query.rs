@@ -57,6 +57,9 @@ pub struct QueryTab {
     /// Whether this tab currently has an open uncommitted manual transaction.
     #[serde(default)]
     pub in_transaction: bool,
+    /// Whether the active transaction is in an aborted error state requiring `ROLLBACK`.
+    #[serde(default)]
+    pub tx_aborted: bool,
     /// Whether this tab executes statements in auto-commit mode.
     #[serde(default = "default_true")]
     pub auto_commit: bool,

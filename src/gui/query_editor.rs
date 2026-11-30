@@ -445,6 +445,7 @@ impl RustSqlGuiApp {
                     if self.store.read_only_mode {
                         badge_pill(ui, "RO", theme.semantic_warn);
                     }
+                    self.render_tx_toolbar_controls(ui, qid);
                     ui.separator();
                     if matches!(client_key.as_str(), "mysql" | "sqlserver")
                         && icon_subtle_button(ui, &theme, IconKind::Warning, "Notes").clicked()

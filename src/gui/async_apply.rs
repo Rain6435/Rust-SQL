@@ -188,6 +188,13 @@ impl RustSqlGuiApp {
                             }
                         }
                         if let Some(q) = self.store.queries.queries_by_id.get_mut(&query_id) {
+                            crate::gui::modal_tx::update_tx_state_from_sql(
+                                &sql,
+                                &mut q.in_transaction,
+                                &mut q.tx_aborted,
+                                false,
+                                "",
+                            );
                             q.error = None;
                             q.is_executing = false;
                             q.is_canceling = false;
@@ -212,6 +219,13 @@ impl RustSqlGuiApp {
                             Err(err.clone()),
                         );
                         if let Some(q) = self.store.queries.queries_by_id.get_mut(&query_id) {
+                            crate::gui::modal_tx::update_tx_state_from_sql(
+                                &sql,
+                                &mut q.in_transaction,
+                                &mut q.tx_aborted,
+                                true,
+                                &err,
+                            );
                             q.results = None;
                             q.is_executing = false;
                             q.is_canceling = false;

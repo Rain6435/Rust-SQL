@@ -140,6 +140,8 @@ pub struct RustSqlGuiApp {
     pub editor_cursor_char: Option<usize>,
     /// Tab ID awaiting user confirmation to close while an uncommitted transaction is open.
     pub pending_close_tx_tab: Option<u64>,
+    /// Whether a Disconnect action is awaiting confirmation due to open transactions.
+    pub pending_disconnect_tx: bool,
     /// DBA Server Activity Monitor and Dump/Restore modal state.
     pub dba: modal_dba::DbaUiState,
     /// SQL editor Find & Replace bar state.
@@ -196,6 +198,7 @@ impl RustSqlGuiApp {
             async_ops: async_ops::GuiAsyncBridge::new(),
             editor_cursor_char: None,
             pending_close_tx_tab: None,
+            pending_disconnect_tx: false,
             dba: modal_dba::DbaUiState::default(),
             find_replace: sql_highlight::FindReplaceState::default(),
         }

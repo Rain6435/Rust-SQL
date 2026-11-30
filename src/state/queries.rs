@@ -77,6 +77,7 @@ impl AppStore {
             server_name,
             client,
             in_transaction: false,
+            tx_aborted: false,
             auto_commit: true,
         };
         self.queries.last_created_id = new_id;

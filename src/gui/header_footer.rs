@@ -366,7 +366,17 @@ impl RustSqlGuiApp {
                         )
                         .clicked()
                         {
-                            self.spawn_disconnect(true);
+                            let any_tx = self
+                                .store
+                                .queries
+                                .queries_by_id
+                                .values()
+                                .any(|q| q.in_transaction);
+                            if any_tx {
+                                self.pending_disconnect_tx = true;
+                            } else {
+                                self.spawn_disconnect(true);
+                            }
                         }
                         if crate::gui::icons::icon_subtle_button(
                             ui,
@@ -394,6 +404,14 @@ impl RustSqlGuiApp {
                 crate::gui::query_results::render_emulated_banner(ui);
             } else if matches!(self.route, ActiveRoute::QueryBrowser(_)) {
                 crate::gui::theme::badge_pill(ui, "LIVE", theme.semantic_ok);
+            }
+
+            if let Some(q) = self.store.current_query() {
+                if q.tx_aborted {
+                    crate::gui::theme::badge_pill(ui, "ABORTED TRANSACTION", theme.semantic_err);
+                } else if q.in_transaction {
+                    crate::gui::theme::badge_pill(ui, "IN TRANSACTION", theme.semantic_warn);
+                }
             }
 
             if self.async_ops.in_flight > 0 {
