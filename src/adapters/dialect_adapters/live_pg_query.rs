@@ -104,6 +104,8 @@ pub async fn execute_live_query(
 pub struct PgCancellableQuery {
     /// Connected client the query runs on.
     pub client: Arc<Client>,
+    /// Active TLS connector, if the connection uses TLS.
+    pub tls: Option<crate::adapters::dialect_adapters::live_pg_tls::PgRustlsConnect>,
     /// Raw SQL query text.
     pub query_text: String,
     /// Values for the query's placeholders, bound through prepared statements.
@@ -128,10 +130,11 @@ impl CancellableQuery for PgCancellableQuery {
 
     async fn cancel(&self) -> Result<(), DbCoreError> {
         self.canceled.store(true, Ordering::SeqCst);
-        self.client
-            .cancel_token()
-            .cancel_query(NoTls)
-            .await
-            .map_err(|e| DbCoreError::Message(format!("Could not cancel query: {e}")))
+        let token = self.client.cancel_token();
+        let res = match &self.tls {
+            Some(tls) => token.cancel_query(tls.clone()).await,
+            None => token.cancel_query(NoTls).await,
+        };
+        res.map_err(|e| DbCoreError::Message(format!("Could not cancel query: {e}")))
     }
 }

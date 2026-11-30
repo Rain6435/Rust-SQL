@@ -123,7 +123,8 @@ async fn ssl_enabled_connection_is_refused_instead_of_downgraded() {
     let mut session = create_server(srv).expect("create_server");
     let db_conn = session.create_connection(Some("appdb"));
     let msg = db_conn.connect().await.expect_err("must fail").to_string();
-    assert!(msg.contains("TLS is not implemented"), "{msg}");
+    assert!(msg.contains("TLS connection failed"), "{msg}");
+    assert!(!msg.contains(SECRET), "password leaked: {msg}");
 }
 
 /// Runs against a real server when `RUST_SQL_TEST_PG_HOST` is set.

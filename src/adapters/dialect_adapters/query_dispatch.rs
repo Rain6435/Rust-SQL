@@ -27,6 +27,7 @@ impl DialectAdapter {
         Ok(match self.backend()? {
             Backend::Live(client) => Arc::new(PgCancellableQuery {
                 client: client.clone(),
+                tls: self.pg_tls.clone(),
                 query_text: query_text.to_string(),
                 params: params.clone(),
                 canceled,

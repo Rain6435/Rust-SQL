@@ -10,6 +10,7 @@ pub mod live_pg_decode;
 pub mod live_pg_metadata;
 pub mod live_pg_params;
 pub mod live_pg_query;
+pub mod live_pg_tls;
 pub mod metadata;
 pub mod query_dispatch;
 pub mod scripts;

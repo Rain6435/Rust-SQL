@@ -2,6 +2,7 @@
 //! and the explicitly opted-in in-memory emulator for dialects without a live driver.
 
 use crate::adapters::dialect_adapters::live_pg::connect_live_postgres;
+use crate::adapters::dialect_adapters::live_pg_tls::PgRustlsConnect;
 use crate::adapters::get_adapters;
 use crate::common::types::{AdapterVersion, DatabaseFilter, Server};
 use crate::core::errors::DbCoreError;
@@ -25,6 +26,8 @@ pub struct DialectAdapter {
     pub allow_emulation: bool,
     /// Live `tokio_postgres::Client`, set only after a successful live connection.
     pub pg_client: Option<Arc<tokio_postgres::Client>>,
+    /// Active TLS connector for live PostgreSQL/Redshift cancellation requests.
+    pub pg_tls: Option<PgRustlsConnect>,
     /// In-memory emulator, set only when emulation was opted in and chosen at connect time.
     pub emulated_conn: Option<Arc<Mutex<Connection>>>,
     /// Database list tracked by the emulator for `CREATE DATABASE` / `DROP DATABASE`.
@@ -146,6 +149,7 @@ impl DialectAdapter {
             version: AdapterVersion::default(),
             allow_emulation: false,
             pg_client: None,
+            pg_tls: None,
             emulated_conn: None,
             extra_databases: Arc::new(Mutex::new(vec!["rust_sql".to_string(), db_name])),
         }
@@ -178,6 +182,7 @@ impl DialectAdapter {
 
     pub(crate) async fn connect_internal(&mut self) -> Result<(), DbCoreError> {
         self.pg_client = None;
+        self.pg_tls = None;
         self.emulated_conn = None;
         if matches!(self.adapter_key.as_str(), "postgresql" | "redshift") {
             let live =
@@ -187,6 +192,7 @@ impl DialectAdapter {
             }
             self.version = live.version;
             self.pg_client = Some(live.client);
+            self.pg_tls = live.tls;
             return Ok(());
         }
         if !self.allow_emulation {
