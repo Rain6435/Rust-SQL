@@ -67,12 +67,7 @@ pub async fn execute_live_query(
         match msg {
             SimpleQueryMessage::RowDescription(cols) => {
                 returned_rows = true;
-                fields = cols
-                    .iter()
-                    .map(|c| FieldInfo {
-                        name: c.name().to_string(),
-                    })
-                    .collect();
+                fields = cols.iter().map(|c| FieldInfo::new(c.name())).collect();
             }
             SimpleQueryMessage::Row(row) => {
                 returned_rows = true;

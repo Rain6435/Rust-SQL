@@ -151,19 +151,107 @@ fn decode_value(row: &Row, idx: usize, col: &Column) -> Result<Value, DbCoreErro
                 Value::String(format!("{} {}+00", fmt_date(t.date()), fmt_time(t.time())))
             })
         }),
+        Type::INET | Type::CIDR => {
+            get::<crate::adapters::dialect_adapters::live_pg_types::PgInet>(row, idx)
+                .map(|v| v.map(|x| Value::String(x.0)))
+        }
+        Type::INTERVAL => {
+            get::<crate::adapters::dialect_adapters::live_pg_types::PgInterval>(row, idx)
+                .map(|v| v.map(|x| Value::String(x.0)))
+        }
+        Type::MACADDR | Type::MACADDR8 => {
+            get::<crate::adapters::dialect_adapters::live_pg_types::PgMacAddr>(row, idx)
+                .map(|v| v.map(|x| Value::String(x.0)))
+        }
+        Type::POINT | Type::BOX | Type::LSEG | Type::CIRCLE => {
+            get::<crate::adapters::dialect_adapters::live_pg_types::PgGeom>(row, idx)
+                .map(|v| v.map(|x| Value::String(x.0)))
+        }
+        Type::BOOL_ARRAY => get::<Vec<Option<bool>>>(row, idx).map(|v| {
+            v.map(|arr| {
+                Value::Array(
+                    arr.into_iter()
+                        .map(|x| x.map_or(Value::Null, Value::Bool))
+                        .collect(),
+                )
+            })
+        }),
+        Type::INT2_ARRAY => get::<Vec<Option<i16>>>(row, idx).map(|v| {
+            v.map(|arr| {
+                Value::Array(
+                    arr.into_iter()
+                        .map(|x| x.map_or(Value::Null, Value::from))
+                        .collect(),
+                )
+            })
+        }),
+        Type::INT4_ARRAY => get::<Vec<Option<i32>>>(row, idx).map(|v| {
+            v.map(|arr| {
+                Value::Array(
+                    arr.into_iter()
+                        .map(|x| x.map_or(Value::Null, Value::from))
+                        .collect(),
+                )
+            })
+        }),
+        Type::INT8_ARRAY => get::<Vec<Option<i64>>>(row, idx).map(|v| {
+            v.map(|arr| {
+                Value::Array(
+                    arr.into_iter()
+                        .map(|x| x.map_or(Value::Null, Value::from))
+                        .collect(),
+                )
+            })
+        }),
+        Type::FLOAT4_ARRAY => get::<Vec<Option<f32>>>(row, idx).map(|v| {
+            v.map(|arr| {
+                Value::Array(
+                    arr.into_iter()
+                        .map(|x| float(x.map(f64::from)).unwrap_or(Value::Null))
+                        .collect(),
+                )
+            })
+        }),
+        Type::FLOAT8_ARRAY => get::<Vec<Option<f64>>>(row, idx).map(|v| {
+            v.map(|arr| {
+                Value::Array(
+                    arr.into_iter()
+                        .map(|x| float(x).unwrap_or(Value::Null))
+                        .collect(),
+                )
+            })
+        }),
+        Type::TEXT_ARRAY | Type::VARCHAR_ARRAY | Type::NAME_ARRAY => {
+            get::<Vec<Option<String>>>(row, idx).map(|v| {
+                v.map(|arr| {
+                    Value::Array(
+                        arr.into_iter()
+                            .map(|x| x.map_or(Value::Null, Value::String))
+                            .collect(),
+                    )
+                })
+            })
+        }
+        Type::UUID_ARRAY => get::<Vec<Option<uuid::Uuid>>>(row, idx).map(|v| {
+            v.map(|arr| {
+                Value::Array(
+                    arr.into_iter()
+                        .map(|x| x.map_or(Value::Null, |u| Value::String(u.to_string())))
+                        .collect(),
+                )
+            })
+        }),
+        Type::JSON_ARRAY | Type::JSONB_ARRAY => get::<Vec<Option<Value>>>(row, idx).map(|v| {
+            v.map(|arr| Value::Array(arr.into_iter().map(|x| x.unwrap_or(Value::Null)).collect()))
+        }),
         _ if <&str as FromSql>::accepts(ty) => {
             get::<&str>(row, idx).map(|v| v.map(|s| Value::String(s.to_string())))
         }
         _ if EnumLabel::accepts(ty) => {
             get::<EnumLabel>(row, idx).map(|v| v.map(|e| Value::String(e.0)))
         }
-        _ => {
-            return Err(DbCoreError::Message(format!(
-                "Column \"{name}\" has PostgreSQL type {ty}, which parameterized queries cannot \
-                 return yet. Cast it to text in the query, for example {name}::text.",
-                name = col.name()
-            )))
-        }
+        _ => get::<crate::adapters::dialect_adapters::live_pg_types::PgFallbackRaw>(row, idx)
+            .map(|v| v.map(|raw| Value::String(raw.0))),
     };
     decoded
         .map(|v| v.unwrap_or(Value::Null))
@@ -177,9 +265,7 @@ pub(crate) fn decode_rows(
 ) -> Result<(Vec<FieldInfo>, Vec<Map<String, Value>>), DbCoreError> {
     let fields = columns
         .iter()
-        .map(|c| FieldInfo {
-            name: c.name().to_string(),
-        })
+        .map(|c| FieldInfo::with_type(c.name(), c.type_().name()))
         .collect();
     let decoded = rows
         .iter()

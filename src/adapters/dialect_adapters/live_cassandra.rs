@@ -176,9 +176,7 @@ impl LiveCassandra {
         let fields: Vec<FieldInfo> = rows_res
             .column_specs()
             .iter()
-            .map(|c| FieldInfo {
-                name: c.name().to_string(),
-            })
+            .map(|c| FieldInfo::with_type(c.name(), format!("{:?}", c.typ())))
             .collect();
         let mut rows = Vec::new();
         if let Ok(iter) = rows_res.rows::<CqlRow>() {

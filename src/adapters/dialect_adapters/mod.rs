@@ -14,6 +14,7 @@ pub mod live_pg_metadata;
 pub mod live_pg_params;
 pub mod live_pg_query;
 pub mod live_pg_tls;
+pub mod live_pg_types;
 pub mod metadata;
 pub mod query_dispatch;
 pub mod scripts;

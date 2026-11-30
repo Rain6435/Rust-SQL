@@ -60,9 +60,7 @@ fn mssql_row_to_map(row: &Row) -> (Vec<FieldInfo>, Map<String, JsonVal>) {
     let fields: Vec<FieldInfo> = row
         .columns()
         .iter()
-        .map(|c| FieldInfo {
-            name: c.name().to_string(),
-        })
+        .map(|c| FieldInfo::with_type(c.name(), format!("{:?}", c.column_type())))
         .collect();
     let mut map = Map::new();
     for (idx, col) in row.columns().iter().enumerate() {

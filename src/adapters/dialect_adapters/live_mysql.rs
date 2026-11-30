@@ -92,9 +92,7 @@ fn row_to_map(row: &mut Row) -> (Vec<FieldInfo>, Map<String, JsonVal>) {
     let cols = row.columns_ref();
     let fields: Vec<FieldInfo> = cols
         .iter()
-        .map(|c| FieldInfo {
-            name: c.name_str().to_string(),
-        })
+        .map(|c| FieldInfo::with_type(c.name_str().to_string(), format!("{:?}", c.column_type())))
         .collect();
     let mut map = Map::new();
     for (idx, field) in fields.iter().enumerate() {

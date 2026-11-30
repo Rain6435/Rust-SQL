@@ -181,12 +181,7 @@ pub fn execute_dialect_query_internal(
         if res.command == "SELECT" {
             if res.rows.is_empty() && adapter_key != "sqlserver" && adapter_key != "sqlite" {
                 if let Ok(prepared) = conn.prepare(&stmt.text) {
-                    res.fields = prepared
-                        .column_names()
-                        .map(|n| FieldInfo {
-                            name: n.to_string(),
-                        })
-                        .collect();
+                    res.fields = prepared.column_names().map(FieldInfo::new).collect();
                 }
             }
             if adapter_key == "sqlserver" {

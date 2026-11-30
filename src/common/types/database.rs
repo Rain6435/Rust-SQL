@@ -61,11 +61,37 @@ impl Default for AdapterVersion {
 }
 
 /// Column header descriptor for a query result set.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct FieldInfo {
     /// Column name.
     pub name: String,
+    /// SQL data type reported by the driver (e.g. `int4`, `text`, `timestamptz`, `uuid`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub data_type: Option<String>,
+    /// Whether the column allows NULL values, if known.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub nullable: Option<bool>,
+}
+
+impl FieldInfo {
+    /// Creates a [`FieldInfo`] with only a column name.
+    pub fn new(name: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            data_type: None,
+            nullable: None,
+        }
+    }
+
+    /// Creates a [`FieldInfo`] with a column name and SQL data type.
+    pub fn with_type(name: impl Into<String>, data_type: impl Into<String>) -> Self {
+        Self {
+            name: name.into(),
+            data_type: Some(data_type.into()),
+            nullable: None,
+        }
+    }
 }
 
 /// Result of executing a single SQL statement.
