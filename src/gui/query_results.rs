@@ -163,24 +163,7 @@ impl RustSqlGuiApp {
                 }
 
                 if res.command == "EXPLAIN" {
-                    let col = res
-                        .fields
-                        .first()
-                        .map(|f| f.name.as_str())
-                        .unwrap_or("QUERY PLAN");
-                    let plan: Vec<String> = res
-                        .rows
-                        .iter()
-                        .filter_map(|r| r.get(col).map(value_to_string))
-                        .collect();
-                    egui::Frame::new()
-                        .fill(theme.bg_surface)
-                        .stroke(Stroke::new(1.0, theme.border_hairline))
-                        .corner_radius(CornerRadius::same(6))
-                        .inner_margin(Margin::same(10))
-                        .show(ui, |ui| {
-                            ui.monospace(plan.join("\n"));
-                        });
+                    crate::gui::explain_view::render_visual_explain(ui, &theme, res);
                     continue;
                 }
 

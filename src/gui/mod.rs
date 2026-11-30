@@ -9,6 +9,8 @@ pub mod async_dispatch_tools;
 pub mod async_ops;
 pub mod cell_inspector;
 pub mod completion;
+pub mod erd_canvas;
+pub mod explain_view;
 pub mod file_dialog;
 pub mod grid_edit_ui;
 pub mod header_footer;
@@ -164,6 +166,8 @@ pub struct RustSqlGuiApp {
     pub hide_system_schemas: bool,
     /// Extended catalog objects (Materialized Views, Sequences, Enums, Extensions, Partitions, Roles) per DB.
     pub catalog_by_db: HashMap<String, Vec<crate::core::catalog::CatalogObject>>,
+    /// Interactive pan/zoom ERD canvas state.
+    pub erd_canvas: erd_canvas::ErdCanvasState,
 }
 
 impl RustSqlGuiApp {
@@ -240,6 +244,7 @@ impl RustSqlGuiApp {
             schema_tools: modal_designer::SchemaToolsUiState::default(),
             hide_system_schemas: true,
             catalog_by_db: HashMap::new(),
+            erd_canvas: erd_canvas::ErdCanvasState::default(),
         }
     }
 

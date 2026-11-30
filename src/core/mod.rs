@@ -11,6 +11,7 @@ pub mod connection_string;
 pub mod crypto;
 pub mod dba;
 pub mod errors;
+pub mod explain_plan;
 pub mod export;
 pub mod filters;
 pub mod grid_edit;
