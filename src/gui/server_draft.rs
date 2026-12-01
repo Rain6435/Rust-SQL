@@ -14,6 +14,12 @@ pub struct ServerFormDraft {
     pub client: String,
     /// Whether SSL/TLS is enabled.
     pub ssl: bool,
+    /// Optional custom CA certificate path (PEM).
+    pub ssl_ca: String,
+    /// Optional client certificate path for mTLS (PEM).
+    pub ssl_cert: String,
+    /// Optional client private key path for mTLS (PEM).
+    pub ssl_key: String,
     /// Hostname or IP address.
     pub host: String,
     /// Port number string.
@@ -141,11 +147,23 @@ impl ServerFormDraft {
             )
         };
 
+        let (ssl_ca, ssl_cert, ssl_key) = match &s.ssl {
+            Some(crate::common::types::SslConfig::Details(opts)) => (
+                opts.ca.clone().unwrap_or_default(),
+                opts.cert.clone().unwrap_or_default(),
+                opts.key.clone().unwrap_or_default(),
+            ),
+            _ => (String::new(), String::new(), String::new()),
+        };
+
         let mut draft = Self {
             id: s.id.clone(),
             name: s.name.clone(),
             client: s.client.clone(),
             ssl: s.ssl.as_ref().map(|ssl| ssl.is_enabled()).unwrap_or(false),
+            ssl_ca,
+            ssl_cert,
+            ssl_key,
             host: s.host.clone().unwrap_or_default(),
             port: s.port.map(|p| p.to_string()).unwrap_or_default(),
             socket_path: s.socket_path.clone().unwrap_or_default(),

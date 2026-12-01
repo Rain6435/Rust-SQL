@@ -3,6 +3,7 @@
 //! Connection failures are returned to the caller. They name the host, port, and database,
 //! and never the password. There is no fallback to the emulator.
 
+use crate::adapters::dialect_adapters::live_pg_tls::{build_pg_tls, PgRustlsConnect};
 use crate::adapters::dialect_adapters::seed::{dialect_display_name, DialectAdapter};
 use crate::adapters::dialect_adapters::sql_templates::pg_sql;
 use crate::adapters::sqlite::connection::set_query_only;
@@ -19,6 +20,8 @@ pub const CONNECT_TIMEOUT: Duration = Duration::from_secs(15);
 pub struct LivePostgres {
     /// Connected client.
     pub client: Arc<tokio_postgres::Client>,
+    /// Active TLS connector (if TLS was enabled), reused for query cancellation.
+    pub tls: Option<PgRustlsConnect>,
     /// `current_schema()` reported by the server, if any.
     pub schema: Option<String>,
     /// Version reported by `select version()`.
@@ -107,12 +110,7 @@ pub async fn connect_live_postgres(
     {
         return Err(fail("the saved password could not be decrypted"));
     }
-    if server.ssl.as_ref().is_some_and(|s| s.is_enabled()) {
-        return Err(fail(
-            "SSL/TLS is enabled for this connection, but TLS is not implemented for live \
-             PostgreSQL connections yet. Refusing to connect without encryption.",
-        ));
-    }
+    let tls_setup = build_pg_tls(server.ssl.as_ref()).map_err(|e| fail(&e))?;
     let port_u16 = u16::try_from(port).map_err(|_| fail("port is out of range"))?;
 
     let mut cfg = tokio_postgres::Config::new();
@@ -125,15 +123,31 @@ pub async fn connect_live_postgres(
         cfg.password(pw);
     }
 
-    let (client, connection) = cfg
-        .connect(NoTls)
-        .await
-        .map_err(|e| fail(&describe_pg_error(&e)))?;
-    tokio::spawn(async move {
-        if let Err(e) = connection.await {
-            log::warn!("PostgreSQL connection closed: {e}");
-        }
-    });
+    let (client, active_tls) = if let Some((pg_ssl_mode, tls)) = tls_setup {
+        cfg.ssl_mode(pg_ssl_mode);
+        let (client, connection) = cfg
+            .connect(tls.clone())
+            .await
+            .map_err(|e| fail(&format!("TLS connection failed: {}", describe_pg_error(&e))))?;
+        tokio::spawn(async move {
+            if let Err(e) = connection.await {
+                log::warn!("PostgreSQL TLS connection closed: {e}");
+            }
+        });
+        (client, Some(tls))
+    } else {
+        cfg.ssl_mode(tokio_postgres::config::SslMode::Disable);
+        let (client, connection) = cfg
+            .connect(NoTls)
+            .await
+            .map_err(|e| fail(&describe_pg_error(&e)))?;
+        tokio::spawn(async move {
+            if let Err(e) = connection.await {
+                log::warn!("PostgreSQL connection closed: {e}");
+            }
+        });
+        (client, None)
+    };
     if let Some(timeout) = server.statement_timeout() {
         client
             .batch_execute(&pg_statement_timeout_command(Some(timeout)))
@@ -170,6 +184,7 @@ pub async fn connect_live_postgres(
 
     Ok(LivePostgres {
         client: Arc::new(client),
+        tls: active_tls,
         schema,
         version,
     })
@@ -200,6 +215,13 @@ impl DialectAdapter {
                         describe_pg_error(&e)
                     ))
                 });
+        }
+        if let Some(mysql) = &self.mysql_client {
+            return mysql.set_read_only(read_only).await;
+        }
+        if self.mssql_client.is_some() || self.cassandra_client.is_some() {
+            // Session-level read-only is enforced via the SQL AST safety analyzer for MSSQL/Cassandra.
+            return Ok(());
         }
         match &self.emulated_conn {
             Some(conn) => {

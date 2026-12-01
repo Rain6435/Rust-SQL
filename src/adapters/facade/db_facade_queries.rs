@@ -25,6 +25,18 @@ impl DatabaseFacade {
         )
     }
 
+    /// Prepares a cancellable query handle without inserting it into the internal map.
+    pub fn prepare_cancellable_query_with_params(
+        &self,
+        database: &str,
+        query_text: &str,
+        params: &QueryParams,
+    ) -> Result<std::sync::Arc<dyn crate::adapters::CancellableQuery>, String> {
+        self.get_db(database)?
+            .query_with_params(query_text, params)
+            .map_err(|e| e.to_string())
+    }
+
     /// Registers a cancellable query under `query_id` that binds `params` through prepared statements.
     pub fn create_cancellable_query_with_params(
         &mut self,
@@ -33,10 +45,7 @@ impl DatabaseFacade {
         query_text: &str,
         params: &QueryParams,
     ) -> Result<(), String> {
-        let q = self
-            .get_db(database)?
-            .query_with_params(query_text, params)
-            .map_err(|e| e.to_string())?;
+        let q = self.prepare_cancellable_query_with_params(database, query_text, params)?;
         self.cancellable_queries.insert(query_id, q);
         Ok(())
     }
@@ -54,10 +63,12 @@ impl DatabaseFacade {
         &mut self,
         query_id: u64,
     ) -> Result<Vec<QueryRowResult>, String> {
-        let Some(q) = self.cancellable_queries.remove(&query_id) else {
+        let Some(q) = self.cancellable_queries.get(&query_id).cloned() else {
             return Ok(Vec::new());
         };
-        q.execute().await.map_err(|e| e.to_string())
+        let res = q.execute().await.map_err(|e| e.to_string());
+        self.cancellable_queries.remove(&query_id);
+        res
     }
 
     /// Executes `query_text` on `database`.

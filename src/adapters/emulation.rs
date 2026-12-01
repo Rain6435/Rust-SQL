@@ -21,7 +21,10 @@ pub fn emulation_enabled() -> bool {
 
 /// Returns whether `adapter_key` connects to a real server (never to the emulator).
 pub fn has_live_driver(adapter_key: &str) -> bool {
-    matches!(adapter_key, "postgresql" | "redshift" | "sqlite")
+    matches!(
+        adapter_key,
+        "postgresql" | "redshift" | "sqlite" | "mysql" | "mariadb" | "sqlserver" | "cassandra"
+    )
 }
 
 #[cfg(test)]
@@ -29,12 +32,18 @@ mod tests {
     use super::*;
 
     #[test]
-    fn only_postgres_redshift_and_sqlite_are_live() {
-        for key in ["postgresql", "redshift", "sqlite"] {
+    fn built_in_dialects_have_live_drivers() {
+        for key in [
+            "postgresql",
+            "redshift",
+            "sqlite",
+            "mysql",
+            "mariadb",
+            "sqlserver",
+            "cassandra",
+        ] {
             assert!(has_live_driver(key), "{key} should be live");
         }
-        for key in ["mysql", "mariadb", "sqlserver", "cassandra", "custom"] {
-            assert!(!has_live_driver(key), "{key} should not be live");
-        }
+        assert!(!has_live_driver("custom"), "custom should not be live");
     }
 }

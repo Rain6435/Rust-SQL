@@ -85,14 +85,10 @@ impl RustSqlGuiApp {
                     )
                     .clicked()
                     {
-                        let rt = self.rt.clone();
-                        let _ = rt.block_on(self.store.fetch_databases_if_needed());
+                        self.spawn_fetch_databases();
                         if let Some(db) = self.store.current_database() {
                             self.store.refresh_database(&db);
-                            let _ = rt.block_on(self.store.fetch_schemas_if_needed(&db));
-                            let _ = rt.block_on(self.store.fetch_tables_if_needed(&db));
-                            let _ = rt.block_on(self.store.fetch_views_if_needed(&db));
-                            let _ = rt.block_on(self.store.fetch_routines_if_needed(&db));
+                            self.spawn_fetch_database_objects(&db);
                         }
                     }
                 });
@@ -171,24 +167,14 @@ impl RustSqlGuiApp {
                         self.expanded_databases.remove(&db_name);
                     } else {
                         self.expanded_databases.insert(db_name.clone());
-                        let rt = self.rt.clone();
-                        let _ =
-                            rt.block_on(self.store.connect(server_id, Some(&db_name), false, None));
-                        let _ = rt.block_on(self.store.fetch_schemas_if_needed(&db_name));
-                        let _ = rt.block_on(self.store.fetch_tables_if_needed(&db_name));
-                        let _ = rt.block_on(self.store.fetch_views_if_needed(&db_name));
-                        let _ = rt.block_on(self.store.fetch_routines_if_needed(&db_name));
+                        self.spawn_connect(server_id, Some(&db_name), false, None);
                     }
                 }
 
                 resp.context_menu(|ui| {
                     if ui.button("🔄 Refresh Database").clicked() {
                         self.store.refresh_database(&db_name);
-                        let rt = self.rt.clone();
-                        let _ = rt.block_on(self.store.fetch_schemas_if_needed(&db_name));
-                        let _ = rt.block_on(self.store.fetch_tables_if_needed(&db_name));
-                        let _ = rt.block_on(self.store.fetch_views_if_needed(&db_name));
-                        let _ = rt.block_on(self.store.fetch_routines_if_needed(&db_name));
+                        self.spawn_fetch_database_objects(&db_name);
                         ui.close();
                     }
                     if ui.button("➕ Open Tab").clicked() {
@@ -212,8 +198,8 @@ impl RustSqlGuiApp {
                             });
                             obj_filter.to_lowercase()
                         };
-                        self.render_database_tables(ui, &db_name, &filter_val, &disabled_features);
-                        self.render_database_views_and_routines(
+                        ui.checkbox(&mut self.hide_system_schemas, "Hide system schemas");
+                        self.render_database_by_schema(
                             ui,
                             &db_name,
                             &filter_val,

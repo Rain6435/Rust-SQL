@@ -31,46 +31,8 @@ pub struct SshConfig {
     pub use_agent: Option<bool>,
 }
 
-/// Custom PEM certificate paths for SSL/TLS database connections.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]
-#[serde(rename_all = "camelCase")]
-pub struct SslDetails {
-    /// Client private key PEM content or path.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub key: Option<String>,
-    /// Certificate Authority (CA) PEM content or path.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub ca: Option<String>,
-    /// Client certificate PEM content or path.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub cert: Option<String>,
-}
-
-/// SSL/TLS configuration supporting either a simple boolean toggle or explicit certificate details.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(untagged)]
-pub enum SslConfig {
-    /// Simple boolean toggle enabling or disabling SSL/TLS.
-    Bool(bool),
-    /// Detailed certificate configuration.
-    Details(SslDetails),
-}
-
-impl Default for SslConfig {
-    fn default() -> Self {
-        SslConfig::Bool(false)
-    }
-}
-
-impl SslConfig {
-    /// Returns `true` if SSL/TLS is enabled.
-    pub fn is_enabled(&self) -> bool {
-        match self {
-            SslConfig::Bool(b) => *b,
-            SslConfig::Details(_) => true,
-        }
-    }
-}
+/// Standard PostgreSQL / TLS verification modes.
+pub use super::ssl::{SslConfig, SslDetails, SslMode};
 
 /// Allowlist (`only`) and blocklist (`ignore`) filter arrays for databases or schemas.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Default)]

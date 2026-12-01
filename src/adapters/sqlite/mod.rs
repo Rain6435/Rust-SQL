@@ -1,6 +1,7 @@
 //! Native SQLite database adapter powered by `rusqlite`.
 
 pub mod connection;
+pub mod ddl;
 pub mod executor;
 pub mod timeout;
 
@@ -17,7 +18,6 @@ use crate::common::types::{
     AdapterVersion, ConnectionMode, DatabaseFilter, ListRoutineResult, ListTableColumnsResult,
     ListTableResult, ListViewResult, QueryRowResult, SchemaFilter, Server, TableKeysResult,
 };
-use crate::common::utils::append_semi_colon;
 use crate::core::errors::DbCoreError;
 use crate::core::params::QueryParams;
 use async_trait::async_trait;
@@ -235,12 +235,7 @@ impl DatabaseAdapter for SqliteAdapter {
         table: &str,
         _: Option<&str>,
     ) -> Result<Vec<String>, DbCoreError> {
-        let sql = format!("SELECT sql FROM sqlite_master WHERE name = '{table}';");
-        Ok(self
-            .query_strings(&sql, 0)?
-            .into_iter()
-            .map(|s| append_semi_colon(&s))
-            .collect())
+        self.table_ddl_scripts(table)
     }
 
     async fn get_view_create_script(
@@ -248,7 +243,7 @@ impl DatabaseAdapter for SqliteAdapter {
         view: &str,
         _: Option<&str>,
     ) -> Result<Vec<String>, DbCoreError> {
-        self.get_table_create_script(view, None).await
+        self.view_ddl_scripts(view)
     }
 
     async fn truncate_all_tables(&self, _schema: Option<&str>) -> Result<(), DbCoreError> {

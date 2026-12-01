@@ -15,13 +15,7 @@ use crate::web::query_audit::{audit_query_results, audit_statement};
 use crate::web::{params_arg, str_arg, IpcCtx, IpcResponse};
 use serde_json::{Map, Value};
 
-fn db_table_schema(args: &[Value]) -> (String, String, Option<String>) {
-    (
-        str_arg(args, 0).unwrap_or_default(),
-        str_arg(args, 1).unwrap_or_default(),
-        str_arg(args, 2),
-    )
-}
+use crate::web::ipc_db_readonly::db_table_schema;
 
 /// Handles query execution, script generation, and export IPC events, returning `None` if unhandled.
 pub async fn handle_db_queries_ipc(
@@ -42,11 +36,17 @@ pub async fn handle_db_queries_ipc(
         }
     }
     let state = ctx.session;
+    if let Some(r) = crate::web::ipc_db_readonly::handle_read_only_ipc(state, event, args).await {
+        return Some(r);
+    }
     let resp = match event {
         DB_CREATE_CANCELLABLE_QUERY => {
             let database = str_arg(args, 0).unwrap_or_default();
             let query_id = args.get(1).and_then(|v| v.as_u64()).unwrap_or(1);
             let query_text = str_arg(args, 2).unwrap_or_default();
+            if let Some(r) = crate::web::ipc_db_readonly::check_web_read_only(state, &query_text) {
+                return Some(r);
+            }
             let params = match params_arg(args, 3) {
                 Ok(p) => p,
                 Err(r) => return Some(r),
@@ -79,6 +79,9 @@ pub async fn handle_db_queries_ipc(
         DB_EXECUTE_QUERY => {
             let database = str_arg(args, 0).unwrap_or_default();
             let query_text = str_arg(args, 1).unwrap_or_default();
+            if let Some(r) = crate::web::ipc_db_readonly::check_web_read_only(state, &query_text) {
+                return Some(r);
+            }
             let params = match params_arg(args, 2) {
                 Ok(p) => p,
                 Err(r) => return Some(r),

@@ -14,8 +14,10 @@ use std::sync::Arc;
 /// High-level database facade managing active server sessions and cancellable queries.
 #[derive(Default)]
 pub struct DatabaseFacade {
-    /// Active server session, if connected.
+    /// Active primary server session, if connected.
     pub server_session: Option<ServerSession>,
+    /// Concurrent named server sessions keyed by `server_id` (for multi-server tabs).
+    pub sessions_by_id: HashMap<String, ServerSession>,
     /// Registry of active cancellable queries keyed by numeric query ID.
     pub cancellable_queries: HashMap<u64, Arc<dyn CancellableQuery>>,
     /// Read-Only mode for every connection in the session (see [`Self::set_read_only`]).
@@ -99,6 +101,13 @@ impl DatabaseFacade {
                     .map_err(|e| e.to_string())?;
             }
         }
+        for session in self.sessions_by_id.values_mut() {
+            for conn in session.databases.values_mut() {
+                conn.set_read_only(read_only)
+                    .await
+                    .map_err(|e| e.to_string())?;
+            }
+        }
         self.read_only = read_only;
         Ok(())
     }
@@ -123,6 +132,9 @@ impl DatabaseFacade {
     /// Disconnects the entire server session and closes all database connections.
     pub async fn disconnect_server(&mut self) -> Result<(), String> {
         if let Some(mut session) = self.server_session.take() {
+            session.end().await;
+        }
+        for (_, mut session) in self.sessions_by_id.drain() {
             session.end().await;
         }
         Ok(())

@@ -5,6 +5,7 @@ pub mod database;
 pub mod secret;
 pub mod server;
 pub mod ssh_host_key;
+pub mod ssl;
 pub mod web;
 
 pub use config::*;

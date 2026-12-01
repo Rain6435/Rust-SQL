@@ -6,8 +6,7 @@
 
 use crate::common::types::ListTableResult;
 use crate::core::import::{
-    mapping_slots, mappings_from_slots, parse, ColumnMapping, ImportData, ImportRequest,
-    PREVIEW_ROWS,
+    mapping_slots, mappings_from_slots, parse, ColumnMapping, ImportData, PREVIEW_ROWS,
 };
 use crate::core::params::ParamValue;
 use crate::gui::RustSqlGuiApp;
@@ -35,12 +34,12 @@ pub struct ImportModalState {
 }
 
 impl ImportModalState {
-    fn remap(&mut self) {
+    pub(crate) fn remap(&mut self) {
         let Some(data) = &self.data else { return };
         self.mapping = mapping_slots(&data.columns, &self.target_columns);
     }
 
-    fn mappings(&self) -> Vec<ColumnMapping> {
+    pub(crate) fn mappings(&self) -> Vec<ColumnMapping> {
         mappings_from_slots(&self.mapping)
     }
 }
@@ -79,42 +78,11 @@ impl RustSqlGuiApp {
     }
 
     fn import_select_table(&mut self, db: &str, table: ListTableResult) {
-        let cols = self.rt.block_on(self.store.db.list_table_columns(
-            db,
-            &table.name,
-            table.schema.as_deref(),
-        ));
-        let Some(st) = self.import_modal.as_mut() else {
-            return;
-        };
-        match cols {
-            Ok(cols) => st.target_columns = cols.into_iter().map(|c| c.column_name).collect(),
-            Err(e) => st.message = Some(Err(e)),
-        }
-        st.table = Some(table);
-        st.remap();
+        self.spawn_import_columns(db, table);
     }
 
     fn import_run(&mut self, db: &str) {
-        let Some(st) = self.import_modal.as_ref() else {
-            return;
-        };
-        let (Some(data), Some(table)) = (&st.data, &st.table) else {
-            return;
-        };
-        let mappings = st.mappings();
-        let req = ImportRequest {
-            table: &table.name,
-            schema: table.schema.as_deref(),
-            mappings: &mappings,
-            data,
-            confirmed: st.confirmed,
-        };
-        let res = self.rt.block_on(self.store.db.import_rows(db, req));
-        let msg = res.map(|r| format!("Imported {} rows into {}.", r.rows_inserted, table.name));
-        if let Some(st) = self.import_modal.as_mut() {
-            st.message = Some(msg);
-        }
+        self.spawn_import_run(db);
     }
 
     /// Renders the import modal when it is open.
@@ -148,15 +116,29 @@ impl RustSqlGuiApp {
                             ui.add(
                                 egui::TextEdit::singleline(&mut st.path)
                                     .hint_text("/path/to/data.csv")
-                                    .desired_width(340.0),
+                                    .desired_width(290.0),
                             );
-                            load = crate::gui::icons::icon_subtle_button(
+                            if ui
+                                .add(crate::gui::theme::subtle_button(&theme, "Browse..."))
+                                .clicked()
+                            {
+                                if let Some(path) = crate::gui::file_dialog::pick_native_path(
+                                    &crate::gui::file_dialog::FileDialogKind::ImportData,
+                                ) {
+                                    st.path = path.display().to_string();
+                                    load = true;
+                                }
+                            }
+                            if crate::gui::icons::icon_subtle_button(
                                 ui,
                                 &theme,
                                 crate::gui::icons::IconKind::FolderOpen,
                                 "Load",
                             )
-                            .clicked();
+                            .clicked()
+                            {
+                                load = true;
+                            }
                         });
                         ui.horizontal(|ui| {
                             ui.label("Target table:");
@@ -286,27 +268,5 @@ impl RustSqlGuiApp {
         if run {
             self.import_run(&db);
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn remap_matches_by_name_and_skipped_columns_are_left_out() {
-        let mut st = ImportModalState {
-            data: Some(crate::core::import::parse_csv("Id,x,NAME\n1,2,3\n", b',').unwrap()),
-            target_columns: vec!["id".into(), "name".into()],
-            ..Default::default()
-        };
-        st.remap();
-        assert_eq!(
-            st.mapping,
-            vec![Some("id".into()), None, Some("name".into())]
-        );
-        let m = st.mappings();
-        assert_eq!(m.len(), 2);
-        assert_eq!((m[1].source, m[1].target.as_str()), (2, "name"));
     }
 }

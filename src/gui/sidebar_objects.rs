@@ -7,6 +7,7 @@ use eframe::egui::{self, RichText};
 
 impl RustSqlGuiApp {
     /// Renders the collapsible Tables section and per-table context menus inside the sidebar.
+    #[allow(dead_code)]
     pub(crate) fn render_database_tables(
         &mut self,
         ui: &mut egui::Ui,
@@ -38,54 +39,34 @@ impl RustSqlGuiApp {
                             self.expanded_tables.remove(&key);
                         } else {
                             self.expanded_tables.insert(key.clone());
-                            let rt = self.rt.clone();
-                            let s = tbl.schema.as_deref();
-                            let _ = rt.block_on(
-                                self.store
-                                    .fetch_table_columns_if_needed(db_name, &tbl.name, s),
-                            );
-                            let _ = rt.block_on(
-                                self.store
-                                    .fetch_table_triggers_if_needed(db_name, &tbl.name, s),
-                            );
-                            let _ = rt.block_on(
-                                self.store
-                                    .fetch_table_indexes_if_needed(db_name, &tbl.name, s),
+                            self.spawn_fetch_table_details(
+                                db_name,
+                                &tbl.name,
+                                tbl.schema.as_deref(),
                             );
                         }
                     }
                     paint_icon_ui(ui, IconKind::Table, 12.0, theme.accent_secondary);
                     let item_resp = ui.link(&tbl.name);
                     if item_resp.clicked() {
-                        let rt = self.rt.clone();
-                        let _ = rt.block_on(self.store.execute_default_select_query_if_needed(
-                            db_name,
-                            &tbl.name,
-                            tbl.schema.as_deref(),
-                        ));
+                        self.spawn_default_select(db_name, &tbl.name, tbl.schema.as_deref());
                     }
                     item_resp.context_menu(|ui| {
                         if ui.button("Select Rows (with limit)").clicked() {
-                            let rt = self.rt.clone();
-                            let _ = rt.block_on(self.store.execute_default_select_query_if_needed(
-                                db_name,
-                                &tbl.name,
-                                tbl.schema.as_deref(),
-                            ));
+                            self.spawn_default_select(db_name, &tbl.name, tbl.schema.as_deref());
                             ui.close();
                         }
                         ui.separator();
                         if !disabled_features.iter().any(|f| f == "scriptCreateTable")
                             && ui.button("Create Statement").clicked()
                         {
-                            let rt = self.rt.clone();
-                            let _ = rt.block_on(self.store.get_sql_script_if_needed(
+                            self.spawn_sql_script(
                                 db_name,
                                 &tbl.name,
                                 ScriptActionType::Create,
                                 DbObjectType::Table,
                                 tbl.schema.as_deref(),
-                            ));
+                            );
                             ui.close();
                         }
                         for (label, act) in [
@@ -95,14 +76,13 @@ impl RustSqlGuiApp {
                             ("Delete Statement", ScriptActionType::Delete),
                         ] {
                             if ui.button(label).clicked() {
-                                let rt = self.rt.clone();
-                                let _ = rt.block_on(self.store.get_sql_script_if_needed(
+                                self.spawn_sql_script(
                                     db_name,
                                     &tbl.name,
                                     act,
                                     DbObjectType::Table,
                                     tbl.schema.as_deref(),
-                                ));
+                                );
                                 ui.close();
                             }
                         }
@@ -116,7 +96,7 @@ impl RustSqlGuiApp {
         });
     }
 
-    fn render_table_children(&self, ui: &mut egui::Ui, db_name: &str, tbl_name: &str) {
+    pub(crate) fn render_table_children(&self, ui: &mut egui::Ui, db_name: &str, tbl_name: &str) {
         let theme = self.current_theme();
         ui.indent(format!("tbl_meta_{db_name}_{tbl_name}"), |ui| {
             let cols = self
@@ -177,6 +157,7 @@ impl RustSqlGuiApp {
     }
 
     /// Renders Views, Functions, and Procedures sections inside the database sidebar.
+    #[allow(dead_code)]
     pub(crate) fn render_database_views_and_routines(
         &mut self,
         ui: &mut egui::Ui,
@@ -204,34 +185,23 @@ impl RustSqlGuiApp {
                     })
                     .inner;
                 if resp.clicked() {
-                    let rt = self.rt.clone();
-                    let _ = rt.block_on(self.store.execute_default_select_query_if_needed(
-                        db_name,
-                        &vw.name,
-                        vw.schema.as_deref(),
-                    ));
+                    self.spawn_default_select(db_name, &vw.name, vw.schema.as_deref());
                 }
                 resp.context_menu(|ui| {
                     if ui.button("Select Rows (with limit)").clicked() {
-                        let rt = self.rt.clone();
-                        let _ = rt.block_on(self.store.execute_default_select_query_if_needed(
-                            db_name,
-                            &vw.name,
-                            vw.schema.as_deref(),
-                        ));
+                        self.spawn_default_select(db_name, &vw.name, vw.schema.as_deref());
                         ui.close();
                     }
                     if !disabled_features.iter().any(|f| f == "scriptCreateTable")
                         && ui.button("Create Statement").clicked()
                     {
-                        let rt = self.rt.clone();
-                        let _ = rt.block_on(self.store.get_sql_script_if_needed(
+                        self.spawn_sql_script(
                             db_name,
                             &vw.name,
                             ScriptActionType::Create,
                             DbObjectType::View,
                             vw.schema.as_deref(),
-                        ));
+                        );
                         ui.close();
                     }
                 });
@@ -251,14 +221,13 @@ impl RustSqlGuiApp {
                     paint_icon_ui(ui, IconKind::Function, 12.0, theme.accent_primary);
                     ui.label(&fn_item.name).context_menu(|ui| {
                         if ui.button("Create Statement").clicked() {
-                            let rt = self.rt.clone();
-                            let _ = rt.block_on(self.store.get_sql_script_if_needed(
+                            self.spawn_sql_script(
                                 db_name,
                                 &fn_item.name,
                                 ScriptActionType::Create,
                                 DbObjectType::Function,
                                 fn_item.schema.as_deref(),
-                            ));
+                            );
                             ui.close();
                         }
                     });
@@ -279,14 +248,13 @@ impl RustSqlGuiApp {
                     paint_icon_ui(ui, IconKind::Function, 12.0, theme.accent_secondary);
                     ui.label(&pr_item.name).context_menu(|ui| {
                         if ui.button("Create Statement").clicked() {
-                            let rt = self.rt.clone();
-                            let _ = rt.block_on(self.store.get_sql_script_if_needed(
+                            self.spawn_sql_script(
                                 db_name,
                                 &pr_item.name,
                                 ScriptActionType::Create,
                                 DbObjectType::Procedure,
                                 pr_item.schema.as_deref(),
-                            ));
+                            );
                             ui.close();
                         }
                     });

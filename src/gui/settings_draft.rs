@@ -36,6 +36,8 @@ pub struct SettingsFormDraft {
     pub log_level: String,
     /// Whether history also keeps parameter values (display only).
     pub history_store_bound_values: bool,
+    /// Opt-in: persist query execution history across restarts.
+    pub persist_query_history: bool,
     /// Rows fetched per result page.
     pub result_page_size: String,
 }
@@ -61,6 +63,7 @@ impl SettingsFormDraft {
             log_path: cfg.log.path,
             log_level: cfg.log.level,
             history_store_bound_values: cfg.history_store_bound_values,
+            persist_query_history: cfg.persist_query_history,
             result_page_size: cfg.result_page_size.to_string(),
         }
     }
@@ -99,6 +102,7 @@ impl SettingsFormDraft {
             }),
             emulate_unsupported_dialects: None,
             history_store_bound_values: Some(self.history_store_bound_values),
+            persist_query_history: Some(self.persist_query_history),
             result_page_size: self
                 .result_page_size
                 .trim()

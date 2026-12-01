@@ -114,10 +114,13 @@ pub fn execute_sqlite_statement_with_params(
             rows_out.push(map);
         }
 
+        drop(rows);
         let fields = if !rows_out.is_empty() {
-            col_names
-                .into_iter()
-                .map(|name| FieldInfo { name })
+            stmt.columns()
+                .map(|c| match c.decl_type() {
+                    Some(dt) if !dt.is_empty() => FieldInfo::with_type(c.name(), dt),
+                    _ => FieldInfo::new(c.name()),
+                })
                 .collect()
         } else {
             Vec::new()

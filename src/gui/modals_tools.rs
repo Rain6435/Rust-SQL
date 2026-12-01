@@ -1,10 +1,9 @@
 //! SQL Bookmarks & Execution History modal, Column Statistics modal, and Mermaid ERD modal.
 
-use crate::core::export::write_clipboard_text;
 use crate::gui::icons::{icon_primary_button, paint_icon_ui, IconKind};
 use crate::gui::theme::{badge_pill, modal_section, subtle_button};
 use crate::gui::RustSqlGuiApp;
-use eframe::egui::{self, CornerRadius, Margin, RichText, Stroke};
+use eframe::egui::{self, RichText};
 
 impl RustSqlGuiApp {
     /// Renders the SQL Bookmarks & Execution History modal, Column Statistics modal, and Mermaid ERD modal.
@@ -245,40 +244,6 @@ impl RustSqlGuiApp {
                 });
         }
 
-        if let Some(ref erd) = self.erd_modal_diagram.clone() {
-            egui::Window::new("Schema ER Diagram (Mermaid)")
-                .collapsible(false)
-                .resizable(true)
-                .default_width(560.0)
-                .show(ctx, |ui| {
-                    modal_section(ui, &theme, IconKind::Diagram, "Mermaid Source", |ui| {
-                        egui::Frame::new()
-                            .fill(theme.bg_surface)
-                            .stroke(Stroke::new(1.0, theme.border_hairline))
-                            .corner_radius(CornerRadius::same(4))
-                            .inner_margin(Margin::same(8))
-                            .show(ui, |ui| {
-                                egui::ScrollArea::vertical()
-                                    .max_height(320.0)
-                                    .show(ui, |ui| {
-                                        ui.monospace(erd);
-                                    });
-                            });
-                    });
-                    ui.add_space(6.0);
-                    ui.horizontal(|ui| {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if icon_primary_button(ui, &theme, IconKind::Copy, "Copy Mermaid")
-                                .clicked()
-                            {
-                                write_clipboard_text(erd);
-                            }
-                            if ui.add(subtle_button(&theme, "Close")).clicked() {
-                                self.erd_modal_diagram = None;
-                            }
-                        });
-                    });
-                });
-        }
+        self.render_erd_modal(ctx);
     }
 }

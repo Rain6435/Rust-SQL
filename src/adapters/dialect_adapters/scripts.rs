@@ -16,15 +16,57 @@ pub(crate) enum ScriptKind {
 }
 
 impl DialectAdapter {
-    /// Returns the emulator's `CREATE` script, or an explicit error on a live connection.
-    pub(crate) fn create_script(
+    /// Generates live `CREATE` DDL scripts via catalog introspection, or emulator scripts when emulated.
+    pub(crate) async fn create_script(
         &self,
         kind: ScriptKind,
         name: &str,
+        schema: Option<&str>,
     ) -> Result<Vec<String>, DbCoreError> {
         let key = self.adapter_key.as_str();
+        let sc = schema
+            .filter(|s| !s.trim().is_empty())
+            .unwrap_or(&self.default_schema);
         match (self.backend()?, kind) {
-            (Backend::Live(_), _) => Err(self.live_unsupported("Generating CREATE scripts")),
+            (Backend::Live(live), ScriptKind::Table) => {
+                crate::adapters::dialect_adapters::live_ddl::pg_create_table_script(live, sc, name)
+                    .await
+            }
+            (Backend::Live(live), ScriptKind::View) => {
+                crate::adapters::dialect_adapters::live_ddl::pg_create_view_script(live, sc, name)
+                    .await
+            }
+            (Backend::Live(live), ScriptKind::Routine) => {
+                crate::adapters::dialect_adapters::live_ddl::pg_create_routine_script(
+                    live, sc, name,
+                )
+                .await
+            }
+            (Backend::LiveMysql(live), ScriptKind::Table) => {
+                crate::adapters::dialect_adapters::live_ddl::mysql_create_script(
+                    live, "TABLE", name,
+                )
+                .await
+            }
+            (Backend::LiveMysql(live), ScriptKind::View) => {
+                crate::adapters::dialect_adapters::live_ddl::mysql_create_script(live, "VIEW", name)
+                    .await
+            }
+            (Backend::LiveMysql(live), ScriptKind::Routine) => {
+                crate::adapters::dialect_adapters::live_ddl::mysql_create_script(
+                    live,
+                    "PROCEDURE",
+                    name,
+                )
+                .await
+            }
+            (Backend::LiveMssql(live), ScriptKind::View | ScriptKind::Routine) => {
+                crate::adapters::dialect_adapters::live_ddl::mssql_create_script(live, sc, name)
+                    .await
+            }
+            (Backend::LiveMssql(_) | Backend::LiveCassandra(_), _) => {
+                Err(self.live_unsupported("Generating CREATE scripts"))
+            }
             (Backend::Emulated(_), ScriptKind::Table) => {
                 get_table_create_script_for_adapter(key, name)
             }

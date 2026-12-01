@@ -225,6 +225,7 @@ pub fn complete(
         let table_ctx = TABLE_CONTEXT
             .iter()
             .any(|k| k.eq_ignore_ascii_case(&prev_word));
+        let cte_names = extract_cte_names(text);
         if !table_ctx {
             for (t, _) in referenced_tables(text) {
                 for c in schema.columns_of(&t) {
@@ -232,10 +233,16 @@ pub fn complete(
                 }
             }
         }
+        for cte in &cte_names {
+            push(cte, CompletionKind::Table);
+        }
         for t in &schema.tables {
             push(t, CompletionKind::Table);
         }
         if !table_ctx {
+            for f in SQL_FUNCTION_SIGNATURES {
+                push(f, CompletionKind::Keyword);
+            }
             for k in KEYWORDS {
                 push(k, CompletionKind::Keyword);
             }
@@ -251,6 +258,8 @@ pub fn complete(
 
 #[path = "completion_apply.rs"]
 mod apply;
+pub use crate::core::completion_extra::extract_cte_names;
+use crate::core::completion_extra::SQL_FUNCTION_SIGNATURES;
 
 #[cfg(test)]
 #[path = "completion_tests.rs"]

@@ -15,6 +15,7 @@ pub mod ipc_db_import;
 pub mod ipc_db_metadata;
 pub mod ipc_db_paging;
 pub mod ipc_db_queries;
+pub mod ipc_db_readonly;
 pub mod ipc_policy;
 pub mod ipc_ssh_host_keys;
 pub mod public_server;

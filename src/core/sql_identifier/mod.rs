@@ -1,10 +1,12 @@
 //! Multi-statement SQL parser, statement splitter, and command classifier.
 
 pub mod classifier;
+pub mod cursor;
 pub mod kind;
 pub mod splitter;
 
 use classifier::{classify_statement, extract_parameters};
+pub use cursor::{char_to_byte_index, selected_sql_slice, statement_at_cursor};
 pub use kind::StatementKind;
 use serde::{Deserialize, Serialize};
 use splitter::{split_sql_statements, strip_comments};
