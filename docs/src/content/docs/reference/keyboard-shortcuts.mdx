@@ -1,0 +1,76 @@
+---
+title: Keyboard Shortcuts
+description: Codebase-verified keyboard shortcuts for the Desktop GUI and Terminal UI across Windows, Linux, and macOS.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+All shortcuts below are verified directly against `src/gui/header_actions.rs`, `src/gui/query_editor.rs`, and `src/tui/input_*.rs`.
+
+<Tabs>
+  <TabItem label="Desktop GUI (--gui)">
+    *(On macOS, `egui` maps `Modifiers::COMMAND` to <kbd>Cmd</kbd>.)*
+
+    ### Query Execution & Tabs
+
+    | Windows / Linux | macOS | Action |
+    | --- | --- | --- |
+    | <kbd>Ctrl</kbd>-<kbd>Enter</kbd> or <kbd>Ctrl</kbd>-<kbd>R</kbd> | <kbd>Cmd</kbd>-<kbd>Enter</kbd> or <kbd>Cmd</kbd>-<kbd>R</kbd> | Execute selection (or full tab script) |
+    | <kbd>Shift</kbd>-<kbd>Ctrl</kbd>-<kbd>Enter</kbd> | <kbd>Shift</kbd>-<kbd>Cmd</kbd>-<kbd>Enter</kbd> | Execute single statement at cursor |
+    | <kbd>Ctrl</kbd>-<kbd>T</kbd> | <kbd>Cmd</kbd>-<kbd>T</kbd> | New query tab |
+    | <kbd>Ctrl</kbd>-<kbd>W</kbd> | <kbd>Cmd</kbd>-<kbd>W</kbd> | Close active query tab (warns if uncommitted transaction) |
+    | <kbd>Ctrl</kbd>-<kbd>O</kbd> | <kbd>Cmd</kbd>-<kbd>O</kbd> | Open `.sql` query file |
+    | <kbd>Ctrl</kbd>-<kbd>S</kbd> | <kbd>Cmd</kbd>-<kbd>S</kbd> | Save query to `.sql` file |
+
+    ### Editor, Autocomplete & Search
+
+    | Windows / Linux | macOS | Action |
+    | --- | --- | --- |
+    | <kbd>Ctrl</kbd>-<kbd>I</kbd> | <kbd>Cmd</kbd>-<kbd>I</kbd> | Format / beautify SQL query |
+    | <kbd>Ctrl</kbd>-<kbd>F</kbd> | <kbd>Cmd</kbd>-<kbd>F</kbd> | Open Find bar in SQL editor |
+    | <kbd>Ctrl</kbd>-<kbd>H</kbd> | <kbd>Cmd</kbd>-<kbd>H</kbd> | Open Find & Replace bar in SQL editor |
+    | <kbd>Ctrl</kbd>-<kbd>Space</kbd> | <kbd>Cmd</kbd>-<kbd>Space</kbd> | Trigger SQL autocomplete suggestions |
+    | <kbd>Tab</kbd> | <kbd>Tab</kbd> | Accept highlighted autocomplete suggestion |
+    | <kbd>Esc</kbd> | <kbd>Esc</kbd> | Dismiss autocomplete popup or close active modal / Find bar |
+
+    ### Window & View
+
+    | Windows / Linux | macOS | Action |
+    | --- | --- | --- |
+    | <kbd>Ctrl</kbd>-<kbd>=</kbd> | <kbd>Cmd</kbd>-<kbd>=</kbd> | Zoom In (`+20%`) |
+    | <kbd>Ctrl</kbd>-<kbd>-</kbd> | <kbd>Cmd</kbd>-<kbd>-</kbd> | Zoom Out (`-20%`) |
+    | <kbd>Ctrl</kbd>-<kbd>0</kbd> | <kbd>Cmd</kbd>-<kbd>0</kbd> | Reset Zoom (`100%`) |
+    | <kbd>Ctrl</kbd>-<kbd>Q</kbd> | <kbd>Cmd</kbd>-<kbd>Q</kbd> | Quit Rust-SQL |
+  </TabItem>
+
+  <TabItem label="Terminal UI (--tui)">
+    ### Global & Server List (`ServerList`)
+
+    | Key | Action |
+    | --- | --- |
+    | <kbd>Ctrl</kbd>-<kbd>Q</kbd> | Quit application (anywhere) |
+    | <kbd>↑</kbd> / <kbd>k</kbd>, <kbd>↓</kbd> / <kbd>j</kbd> | Navigate server list |
+    | <kbd>Enter</kbd> | Connect to selected server |
+    | <kbd>a</kbd> | Add new server profile |
+    | <kbd>e</kbd> | Edit selected server profile |
+    | <kbd>d</kbd> / <kbd>Delete</kbd> | Remove selected server profile (`y`/`n` confirm) |
+    | <kbd>q</kbd> | Quit from Server List |
+
+    ### Connected Workspace (`Database`)
+
+    | Pane / Context | Key | Action |
+    | --- | --- | --- |
+    | **Global** | <kbd>Tab</kbd> or <kbd>Ctrl</kbd>-<kbd>E</kbd> | Cycle focus (`TableList` → `QueryArea` → `Params` → `QueryResults`) |
+    | **TableList** | <kbd>↑</kbd>/<kbd>k</kbd>, <kbd>↓</kbd>/<kbd>j</kbd> | Select table |
+    | **TableList** | <kbd>Enter</kbd> | Run `SELECT * FROM <table> LIMIT 1000` |
+    | **TableList** | <kbd>i</kbd> | Open CSV/JSON Import modal for selected table |
+    | **TableList** | <kbd>c</kbd> / <kbd>s</kbd> | Switch database (`c`) / Disconnect to Server List (`s`) |
+    | **QueryArea** | <kbd>Ctrl</kbd>-<kbd>X</kbd> or <kbd>F5</kbd> | Execute SQL query |
+    | **QueryArea** | <kbd>Ctrl</kbd>-<kbd>Space</kbd> | Open autocomplete popup (<kbd>↑</kbd>/<kbd>↓</kbd> pick, <kbd>Tab</kbd> insert, <kbd>Esc</kbd> hide) |
+    | **QueryArea** | <kbd>Ctrl</kbd>-<kbd>U</kbd> or <kbd>Ctrl</kbd>-<kbd>C</kbd> | Clear SQL editor buffer |
+    | **Params** | <kbd>↑</kbd> / <kbd>↓</kbd> | Select parameter slot |
+    | **Params** | <kbd>Ctrl</kbd>-<kbd>T</kbd> | Cycle parameter type (`Text` → `Number` → `Boolean` → `NULL`) |
+    | **QueryResults** | <kbd>m</kbd> | Load next result page (`resultPageSize`) |
+    | **Import Dialog** | <kbd>←</kbd> / <kbd>→</kbd>, <kbd>y</kbd>, <kbd>Enter</kbd> | Cycle target column mapping, confirm ≥ 10k rows (`y`), run import |
+  </TabItem>
+</Tabs>

@@ -1,0 +1,32 @@
+---
+title: AI SQL Assistant (Optional)
+description: Disabled-by-default BYOK and local Ollama SQL assistant that sends only schema metadata and returns non-executing editor drafts.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Rust-SQL includes an optional **AI SQL Assistant** (`src/core/ai_assistant.rs`, `src/gui/panel_ai.rs`) designed with strict privacy boundaries for enterprise and local-first workflows.
+
+<Aside type="tip" title="Disabled by Default">
+  The AI Assistant is **off by default** (`enabled: false`), defaults to a **local Ollama** endpoint (`http://127.0.0.1:11434`), never touches external APIs unless you explicitly enable and configure it, and never auto-executes generated SQL.
+</Aside>
+
+## Privacy & Security Guarantees
+
+1. **Schema Metadata Only (`SchemaContextSummary`):** When `include_schema_metadata` is enabled, Rust-SQL sends **only** table names, column names, and column data types (up to 40 tables from the active database). Table rows, query results, connection strings, and credentials are **structurally absent** from the prompt builder (`build_prompt`). You can also turn off schema sharing entirely.
+2. **Ephemeral API Keys (`#[serde(skip)]`):** Your optional API key lives in memory for the current session only—it is marked `#[serde(skip)]` so it is **never written to `rust-sql.json` or `rust-sql.workspace.json`**, and `Debug` prints `<redacted>`.
+3. **Draft Insertion Only:** Responses strip markdown code fences (`extract_sql_draft`) and can be inserted into your active SQL editor buffer for review. Nothing is ever executed automatically—you keep full control alongside Rust-SQL's AST safety checks and Read-Only mode.
+
+## Supported Providers
+
+| Provider (`AiProviderKind`) | Endpoint Path | Default URL | Auth Header |
+| --- | --- | --- | --- |
+| **`Ollama`** (default) | `/api/chat` | `http://127.0.0.1:11434` | Optional Bearer token |
+| **`OpenAiCompatible`** | `/v1/chat/completions` | `https://api.openai.com` (or vLLM/LM Studio/OpenRouter) | `Authorization: Bearer <key>` |
+| **`Anthropic`** | `/v1/messages` | `https://api.anthropic.com` | `x-api-key` + `anthropic-version: 2023-06-01` |
+
+## Three Built-In Workflows (`AiTask`)
+
+1. **Generate SQL (`GenerateSql`):** Describe what you want in plain language (e.g., *"Top 10 customers by 30-day revenue"*); Rust-SQL pairs your dialect and optional schema metadata to produce a draft query.
+2. **Explain Error (`ExplainError`):** Sends your failing SQL and the database error message to explain why it failed and draft a corrected statement.
+3. **Explain & Optimize (`ExplainOptimize`):** Analyzes your current query and suggests readability or index optimizations tailored to the active engine's dialect.

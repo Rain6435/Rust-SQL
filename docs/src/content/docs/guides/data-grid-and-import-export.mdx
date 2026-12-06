@@ -1,0 +1,78 @@
+---
+title: Data Grid, Import & Export
+description: Filter/sort results, profile column statistics, browse tables with keyset pagination, edit cells inline with transactional SQL diffs, inspect rich cell values, and import/export data.
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+Rust-SQL's result grid goes beyond static tables: you can browse million-row tables efficiently, inspect complex JSON/binary cells, stage transactional edits, and import or export datasets across formats.
+
+## Filtering, Sorting & Column Profiler
+
+- **Client-Side Filter & Sort (`src/core/result_ops/`):** Filter rows instantly with live substring matching (displaying `filtered / total` row counts) and click any column header to sort ascending or descending using borrowed row references (`filter_result_refs` / `sort_result_refs`).
+- **Column Summary Statistics (`📊 Stats`):** Computes `total_rows`, `null_count`, `distinct_count`, `min`, `max`, `sum`, and `mean` across loaded rows—clearly indicating when additional paged rows remain unfetched on the server.
+
+## Server-Side Table Browser (`src/core/table_browse.rs`)
+
+When browsing large tables directly from the explorer, `build_browse_sql` pushes filtering, ordering, and pagination to the database server:
+
+- Supply a `WHERE` predicate (validated against injected semicolons) and `ORDER BY` column/direction.
+- **Keyset (Cursor) Pagination:** When ordering by the table's primary key (`pk_column`) with a `cursor_value`, Rust-SQL generates fast keyset predicates (`WHERE "id" > 1050 ORDER BY "id" ASC LIMIT 1000`) instead of slow deep `OFFSET` scans, falling back to `LIMIT`/`OFFSET` only when sorting on non-key columns.
+
+## Inline Staged Data Grid Editing & FK Jump
+
+Edit table data safely using `GridEditSession` (`src/core/grid_edit.rs`), which stages modifications locally and previews an atomic SQL script before touching the database:
+
+1. **Edit Cells:** Modify cell values inline, explicitly distinguishing SQL `NULL` (`CellEditValue::Null`) from an empty string `""`.
+2. **Duplicate or Delete Rows:** Clone an existing row (automatically stripping the primary key column so the database assigns a new ID) or mark rows for deletion.
+3. **Preview & Commit Transactional SQL Diff:** Generates a single `BEGIN; ... UPDATE / INSERT / DELETE ... COMMIT;` script keyed by the table's primary key (`id`, `rowid`, `ctid`, or detected PK). You can inspect, edit, discard, or execute the batch—subject to Read-Only and destructive-query safety checks!
+4. **Rectangular Multi-Cell Selection & TSV Copy:** Select any rectangular `(r0, c0)..=(r1, c1)` block of cells and copy directly as Tab-Separated Values (`copy_selection_tsv`) for Excel or Google Sheets.
+5. **Foreign Key Jump (`fk_jump_query`):** Right-click or click a Foreign Key indicator (`→`) on a cell to immediately run `SELECT * FROM <ref_table> WHERE <ref_col> = <val> LIMIT 100;`.
+
+## Rich Side-Panel Cell Inspector
+
+Click any cell (or press Inspect) to open the side-panel **Cell Inspector** (`src/gui/cell_inspector.rs`), which automatically classifies values with `classify_cell_value`:
+
+| Detected Kind | Trigger Pattern | Rendering |
+| --- | --- | --- |
+| **JSON** | Native JSON/array or `{...}` / `[...]` string | Pretty-printed indented JSON tree |
+| **UUID** | 36-char hyphenated hex string | Highlighted identifier badge + copy |
+| **Timestamp** | ISO-8601 / RFC 3339 (`YYYY-MM-DDTHH:MM:SS...`) | Formatted temporal badge |
+| **Hex / Blob** | `\x...` (PostgreSQL `bytea`) or `0x...` (SQL Server/SQLite) | Classic 16-byte-per-line hex + ASCII dump (`format_hex_dump`) |
+| **Null / Bool / Number / Text** | Native JSON types | Distinct muted/typed badges with plain-text & JSON preview |
+
+## Transactional Import (`CSV`, `TSV`, `JSON`, `JSONL`)
+
+Import structured files into any existing table (except Cassandra) across all four interfaces:
+
+- **Supported Formats:** `.csv` / `.tsv` (header row; empty fields bind as `NULL`) and `.json` (array of objects) / `.jsonl` (one object per line; JSON types preserved).
+- **Atomic Prepared Execution:** Every row binds through prepared statements inside **one database transaction**. If row `N` fails a constraint or type check, the entire transaction rolls back and reports the failing row.
+- **Safety Caps:** Datasets with `>= 10,000` rows require explicit confirmation (UI checkbox or `--yes` CLI flag). Disabled completely in Read-Only mode.
+
+<Tabs>
+  <TabItem label="Desktop GUI">
+    Click **Import** (`📥`), select a file via the native file picker, inspect the 10-row preview, adjust column target dropdowns (pre-matched case-insensitively), confirm if ≥ 10,000 rows, and run.
+  </TabItem>
+  <TabItem label="Terminal UI">
+    Highlight a table in `TableList`, press <kbd>i</kbd>, type the file path, press <kbd>Enter</kbd> to preview, remap targets with <kbd>←</kbd>/<kbd>→</kbd>, press <kbd>y</kbd> if ≥ 10k rows, and press <kbd>Enter</kbd> to commit.
+  </TabItem>
+  <TabItem label="Web UI">
+    Click **Import…** to read the file locally in your browser (up to **16 MiB** over `/api/ipc/import`—nothing touches the server disk), preview and map columns, and run. Both `DB_IMPORT_PREVIEW` and `DB_IMPORT_RUN` enforce connection grants, CSRF tokens, Read-Only checks, and audit logging.
+  </TabItem>
+  <TabItem label="Headless CLI">
+    ```bash
+    Rust-SQL --uri "postgres://user:pass@localhost:5432/app" \
+      --import users.csv --table users --schema public --yes
+    ```
+  </TabItem>
+</Tabs>
+
+## Multi-Format Data Export
+
+Export query results to disk or the system clipboard (`wl-copy`, `xclip`, `xsel`, or platform clipboard) in five formats (`src/core/export/formats.rs`):
+
+- **CSV** (customizable delimiter or TSV via Settings)
+- **JSON** (pretty array of objects)
+- **JSON Lines (`JSONL` / `NDJSON`)** (streaming-friendly line-delimited objects)
+- **GitHub-Flavored Markdown (`MARKDOWN`)** (aligned pipe tables)
+- **SQL `INSERT INTO` (`SQL`)** (dialect-quoted `INSERT` statements)

@@ -1,0 +1,93 @@
+---
+title: Building & Testing
+description: Build commands, Makefile shortcuts, unit/integration suites, Docker Compose live database tests, and Linux Secret Service keychain tests.
+---
+
+import { Tabs, TabItem } from '@astrojs/starlight/components';
+
+## Quick Development Commands
+
+The repository `Makefile` provides shortcuts for every check run in GitHub Actions CI:
+
+```bash
+# Format check + Clippy (-D warnings) + full test suite + debug build
+make all
+
+# Individual targets
+make fmt        # cargo fmt --all
+make fmt-check  # cargo fmt --all -- --check
+make clippy     # cargo clippy --all-targets -- -D warnings
+make test       # cargo test
+make build      # cargo build
+make release    # cargo build --release
+make doc        # cargo doc --no-deps --open
+
+# Install git pre-commit, commit-msg, and pre-push hooks
+make install-hooks
+```
+
+## Running the Test Suites
+
+`cargo test` executes all unit tests inside `src/` plus 30+ integration suites in `tests/` (covering adapters, AST safety, prepared parameters, grid editing, schema designer/diff, ERD/EXPLAIN, Web auth/CSRF/TLS/RBAC, TUI navigation, and the `<=275`-line modularization invariant).
+
+## Live Database & SSH Tunnel Tests (`docker-compose.yml`)
+
+Live database suites gracefully skip when their environment variables are unset, and run full end-to-end assertions when started against Docker Compose services (`docker-compose.yml`):
+
+<Tabs>
+  <TabItem label="Live PostgreSQL">
+    ```bash
+    docker compose up -d postgres
+    RUST_SQL_TEST_PG_HOST=127.0.0.1 \
+    RUST_SQL_TEST_PG_PORT=5432 \
+    RUST_SQL_TEST_PG_USER=postgres \
+    RUST_SQL_TEST_PG_PASSWORD=password \
+    RUST_SQL_TEST_PG_DB=rust_sql \
+      cargo test --test live_postgres_suite --test live_postgres_params_suite --test read_only_suite
+    ```
+  </TabItem>
+
+  <TabItem label="Multi-Dialect Live Suite">
+    Runs shared parameter, timeout, import, and paging checks against PostgreSQL, MySQL, and MariaDB simultaneously:
+
+    ```bash
+    docker compose up -d postgres mysql mariadb
+    RUST_SQL_TEST_PG_HOST=127.0.0.1 RUST_SQL_TEST_PG_PORT=5432 \
+    RUST_SQL_TEST_PG_USER=postgres RUST_SQL_TEST_PG_PASSWORD=password RUST_SQL_TEST_PG_DB=rust_sql \
+    RUST_SQL_TEST_MYSQL_HOST=127.0.0.1 RUST_SQL_TEST_MYSQL_PORT=3306 \
+    RUST_SQL_TEST_MYSQL_USER=root RUST_SQL_TEST_MYSQL_PASSWORD=password RUST_SQL_TEST_MYSQL_DB=rust_sql \
+    RUST_SQL_TEST_MARIADB_HOST=127.0.0.1 RUST_SQL_TEST_MARIADB_PORT=3307 \
+    RUST_SQL_TEST_MARIADB_USER=root RUST_SQL_TEST_MARIADB_PASSWORD=password RUST_SQL_TEST_MARIADB_DB=rust_sql \
+      cargo test --test live_dialects_suite --test statement_timeout_suite \
+                 --test import_suite --test result_paging_suite
+    ```
+  </TabItem>
+
+  <TabItem label="Real OpenSSH Bastion Tunnel">
+    Tests end-to-end forwarding through `ssh-bastion` to an internal-network-only `postgres-private` container (which publishes zero host ports):
+
+    ```bash
+    docker compose up -d ssh-bastion postgres-private
+    RUST_SQL_TEST_SSH_HOST=127.0.0.1 RUST_SQL_TEST_SSH_PORT=2222 \
+    RUST_SQL_TEST_SSH_USER=tunnel RUST_SQL_TEST_SSH_PASSWORD=tunnel-password \
+    RUST_SQL_TEST_SSH_DB_HOST=postgres-private RUST_SQL_TEST_SSH_DB_PORT=5432 \
+    RUST_SQL_TEST_PG_USER=postgres RUST_SQL_TEST_PG_PASSWORD=password RUST_SQL_TEST_PG_DB=rust_sql \
+      cargo test --test ssh_tunnel_suite
+    ```
+  </TabItem>
+
+  <TabItem label="Linux OS Keychain (Secret Service)">
+    Mirrors the CI `os-keychain` job using `dbus-run-session` and an unlocked `gnome-keyring-daemon`:
+
+    ```bash
+    RUST_SQL_TEST_OS_KEYCHAIN=1 dbus-run-session -- sh -c '
+      echo ci-keyring-password | gnome-keyring-daemon --unlock --components=secrets
+      cargo test --test os_keychain_suite -- --nocapture
+    '
+    ```
+  </TabItem>
+</Tabs>
+
+## Security Audits (`cargo audit` / `deny.toml`)
+
+Dependency licenses, banned crates, and RustSec advisories are enforced by `.github/workflows/security-audit.yml` and `deny.toml`.

@@ -1,0 +1,78 @@
+---
+title: Connecting & Profiles
+description: Configure server profiles, parse/mask connection URIs, filter databases and schemas, import profiles, and run multi-session tabs.
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+Rust-SQL saves connection profiles inside `rust-sql.json` with passwords and passphrases encrypted via XChaCha20-Poly1305 (`v2:`) bound to each server UUID and field name.
+
+## Server Profile Fields
+
+Every `Server` profile (`src/common/types/server.rs`) supports:
+
+- **Identity & Dialect:** Display `name`, `client` (`postgresql`, `redshift`, `sqlite`, `mysql`, `mariadb`, `sqlserver`, `cassandra`), and optional `applicationName`.
+- **Network Endpoint:** `host`, `port`, or local Unix `socketPath` (plus `domain` for Windows/NTLM SQL Server auth).
+- **Credentials:** `user` and encrypted `password` (optional for local/trust setups).
+- **Default Context:** Initial `database` (or file path / `:memory:` for SQLite; keyspace for Cassandra) and default `schema`.
+- **Security & Transport:** Optional [TLS/SSL configuration](/Rust-SQL/security/tls-and-ssh-tunnels/) (`ssl`: boolean or `{ mode, ca, cert, key }`) and [SSH bastion tunnel](/Rust-SQL/security/tls-and-ssh-tunnels/) (`ssh`).
+- **Execution Guardrails:** Per-connection `statementTimeoutSecs` (`0`/unset = no timeout) and `excludeFromHistory` (`true` prevents queries run on this connection from ever entering execution history).
+
+## Bidirectional Connection URIs
+
+The Desktop GUI Server modal supports pasting or copying a standard database URI via `parse_connection_uri` and `build_connection_uri` (`src/core/connection_string.rs`):
+
+```text
+postgres://alice:secret@db.internal:5432/analytics
+redshift://bi_user@cluster.redshift.amazonaws.com:5439/warehouse
+mysql://root:pass@127.0.0.1:3306/app
+mariadb://admin@127.0.0.1:3307/orders
+mssql://sa:Pass123@sql.corp:1433/master
+cassandra://cass@10.0.1.5:9042/telemetry
+file:///var/lib/data/inventory.sqlite
+```
+
+- When displaying or copying a URI without plain-password reveal enabled, passwords are masked (`********`) and encrypted `v2:` ciphertexts are **never** serialized into URIs.
+
+## Database & Schema Filters
+
+On multi-tenant servers or clusters with hundreds of databases/schemas, configure `filter` (`only` allowlist or `ignore` blocklist, or an exact name string) on any server profile to declutter the explorer tree:
+
+```json
+{
+  "filter": {
+    "database": { "only": ["app_prod", "reporting"] },
+    "schema": { "ignore": ["pg_catalog", "pg_temp_1", "information_schema"] }
+  }
+}
+```
+
+## Importing Existing Connection Profiles
+
+Save setup time by importing existing connection files directly via `src/core/profile_import.rs`:
+
+<Tabs>
+  <TabItem label="PostgreSQL ~/.pgpass">
+    Parses standard colon-separated `hostname:port:database:username:password` lines (handling escaped `\` characters, skipping `#` comments, and converting `*` wildcards to defaults).
+  </TabItem>
+  <TabItem label="PostgreSQL pg_service.conf">
+    Parses INI `[service_name]` blocks including `host`, `port`, `dbname`/`database`, `user`, `password`, and `sslmode` (`disable`, `prefer`, `require`, `verify-ca`, `verify-full`).
+  </TabItem>
+  <TabItem label="DBeaver JSON">
+    Reads DBeaver `data-sources.json` (`"connections"` map), mapping `provider`/`driver`, `host`, `port`, `database`, and `user` into Rust-SQL engine profiles.
+  </TabItem>
+  <TabItem label="TablePlus JSON">
+    Reads TablePlus JSON export arrays (`ConnectionName`, `Driver`, `DatabaseHost`, `DatabasePort`, `DatabaseName`, `DatabaseUser`) into matching Rust-SQL profiles.
+  </TabItem>
+</Tabs>
+
+## Multi-Connection Concurrent Sessions
+
+Through `DatabaseFacade::connect_named` (`src/adapters/facade/multi_session.rs`), each query tab can hold its own independent live connection—even across different servers or engines simultaneously—without closing or interrupting other open tabs.
+
+- Disconnecting one named session (`disconnect_named`) leaves sibling connections intact.
+- Each tab displays its active server, database, and connection mode (`LIVE` / `EMULATED`) independently.
+
+<Aside type="tip">
+  Duplicating a server profile in the GUI automatically re-encrypts its credentials under the new connection's UUID so AAD binding remains valid.
+</Aside>

@@ -1,0 +1,57 @@
+---
+title: Querying & Prepared Parameters
+description: SQL editor ergonomics, regex Find & Replace, context-aware autocomplete, typed prepared parameters, bookmarks, history privacy, paging, and timeouts.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import ParamBindingDiagram from '../../../components/ParamBindingDiagram.astro';
+
+Rust-SQL combines a fast SQL workbench with strict prepared-statement parameter binding and privacy-by-default history tracking.
+
+## SQL Editor Capabilities
+
+- **Synchronized Line Gutter & Error Highlighting:** Displays aligned line numbers beside the editor; when a server reports a line number in a SQL error, the gutter highlights and points directly to the offending line.
+- **Find & Replace (<kbd>Ctrl</kbd>-<kbd>F</kbd> / <kbd>Ctrl</kbd>-<kbd>H</kbd>):** Supports case-sensitive matching (`Aa`), regular expressions (`.*`), live match count pills, and one-click **Replace All**.
+- **Run Selection or Statement at Cursor:**
+  - Press <kbd>Ctrl</kbd>-<kbd>Enter</kbd> (or <kbd>Ctrl</kbd>-<kbd>R</kbd>) to run the highlighted SQL selection, or the full tab script if nothing is selected.
+  - Press <kbd>Shift</kbd>-<kbd>Ctrl</kbd>-<kbd>Enter</kbd> to run **only the single SQL statement under your cursor** (parsed cleanly across dollar-quoted bodies and multi-byte UTF-8 like `SELECT $$é$$;`).
+- **Dialect-Aware Formatting (<kbd>Ctrl</kbd>-<kbd>I</kbd>):** Formats indentation, keywords, and clauses via `src/core/sql_formatter/`.
+- **Context-Aware Autocomplete:** Suggests tables after `FROM`/`JOIN`/`INTO`/`UPDATE`, columns of an aliased or named table after `alias.` / `table.`, and keywords/columns across all referenced tables. Columns load on demand and are cached per database. Triggers automatically with **Live Auto Complete** or manually via <kbd>Ctrl</kbd>-<kbd>Space</kbd> (<kbd>Tab</kbd> accepts, <kbd>Esc</kbd> dismisses). Shared identically across GUI, TUI, and Web UI (`DB_COMPLETE`).
+
+## Typed Prepared Parameters
+
+<ParamBindingDiagram />
+
+Rust-SQL scans queries with `extract_query_parameters` (`src/core/params/scan.rs`) to detect `:named`, `@named`, and `$1` placeholders while **ignoring placeholders inside single-quoted string literals, quoted identifiers, `--` line comments, and `/* */` block comments**.
+
+### Parameter Types & Driver Binding
+
+Every parameter preserves its explicit type (`ParamKind`) from the UI directly into the driver's prepared statement API:
+
+| Type | GUI Picker | TUI (<kbd>Ctrl</kbd>-<kbd>T</kbd>) | Web JSON Example | Behavior |
+| --- | --- | --- | --- | --- |
+| **Text** | `Text` | `Text` | `{"zip": "02134"}` | Bound verbatim as text—never coerced to a number (`"02134"` stays `"02134"`). |
+| **Number** | `Number` | `Number` | `{"id": 42, "rate": 1.5}` | Bound as 64-bit integer (`i64`) or finite `f64`. |
+| **Boolean** | `Boolean` | `Boolean` | `{"active": true}` | Bound as native boolean. |
+| **NULL** | `NULL` | `NULL` | `{"deleted_at": null}` | Bound as SQL `NULL`. |
+
+- **Fail-closed missing parameter check:** If any placeholder lacks a value, execution fails locally with an error naming the missing placeholder—nothing is sent with unreplaced tokens or implicit `NULL`.
+- **Driver rewriting (`prepare_statement`):** Placeholders are rewritten to `$1, $2` (PostgreSQL/Redshift), `?1, ?2` (SQLite), `?` (MySQL/MariaDB/Cassandra), or `@P1, @P2` (SQL Server).
+
+## Bookmarks & History Privacy
+
+Save reusable queries with titles and comma-separated tags (`SqlBookmark`), or inspect execution history (`QueryHistoryEntry` with database, duration in `ms`, row count, and status):
+
+- **Placeholders only by default:** History stores the parameterized SQL text (`WHERE email = :email`), never the bound parameter values—so clicking **Replay** prompts or rebinds parameters cleanly.
+- **Opt-in display copy (`historyStoreBoundValues: true`):** Also stores a readable preview labeled `-- display only, not executed` (`bind_for_display`). This copy is **never** executed on replay.
+- **Exclude sensitive connections (`excludeFromHistory: true`):** Queries executed against marked connections record zero history entries.
+- **In-memory vs persisted:** History stays in memory only by default; opt in via `persistQueryHistory: true` to save sanitized history into `rust-sql.workspace.json`.
+
+<Aside type="caution">
+  Literals typed directly into the SQL editor (instead of placeholders) are part of the query string itself and remain visible in history. Always use `:named`, `@named`, or `$1` parameters for sensitive values.
+</Aside>
+
+## Result Paging & Statement Timeouts
+
+- **On-Demand Paging (`resultPageSize`, default `1000`):** Single read-only `SELECT` statements fetch one page at a time (`LIMIT`/`OFFSET` wrapper). Click **Load more** (GUI/Web) or press <kbd>m</kbd> (TUI) to append subsequent pages. Add an explicit `ORDER BY` for deterministic pagination across live updates. Multi-statement scripts run unpaged.
+- **Per-Connection Statement Timeouts (`statementTimeoutSecs`):** Stops runaway queries after `N` seconds. PostgreSQL/Redshift apply `SET statement_timeout`, SQLite attaches an interrupt timer plus `busy_timeout`, and MySQL/MariaDB enforce query timeouts. Active timeout values appear in the GUI footer, TUI query border, and Web footer.

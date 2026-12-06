@@ -1,0 +1,88 @@
+<figure class="rs-diagram-card">
+  <div class="rs-diagram-header">
+    <span>Visual EXPLAIN Cost Tree &amp; Interactive ERD Canvas</span>
+    <span class="rs-diagram-tag">src/core/explain_plan.rs · src/gui/erd_canvas.rs</span>
+  </div>
+  <div class="rs-diagram-body">
+    <svg viewBox="0 0 920 340" role="img" aria-label="Side-by-side preview of the visual EXPLAIN plan tree with slow node detection and the interactive ERD canvas">
+      <!-- Left Panel: Visual EXPLAIN Tree -->
+      <rect x="16" y="14" width="434" height="312" rx="8" fill="var(--rs-canvas)" stroke="var(--rs-border)" />
+      <text x="30" y="36" font-size="11" font-weight="700" fill="var(--rs-rust)">VISUAL EXPLAIN PLAN TREE (PG JSON / SQLite)</text>
+
+      <!-- Root Node -->
+      <rect x="34" y="54" width="398" height="58" rx="6" fill="var(--rs-surface)" stroke="var(--rs-cyan)" stroke-width="1.4" />
+      <text x="48" y="75" font-size="11" font-weight="700" fill="var(--rs-text)">Hash Join</text>
+      <rect x="346" y="61" width="74" height="20" rx="10" fill="var(--rs-cyan-soft)" stroke="var(--rs-cyan)" />
+      <text x="383" y="75" font-size="9.5" font-weight="700" text-anchor="middle" fill="var(--rs-cyan)">100.0% cost</text>
+      <text x="48" y="96" font-size="9.5" font-family="monospace" fill="var(--rs-muted)">Hash Cond: (orders.user_id = users.id) · est 18,400 rows</text>
+
+      <!-- Tree connectors -->
+      <line x1="60" y1="112" x2="60" y2="262" stroke="var(--rs-border-strong)" stroke-width="1.5" />
+      <line x1="60" y1="158" x2="86" y2="158" stroke="var(--rs-border-strong)" stroke-width="1.5" />
+      <line x1="60" y1="256" x2="86" y2="256" stroke="var(--rs-border-strong)" stroke-width="1.5" />
+
+      <!-- Child 1: Fast Index Scan -->
+      <rect x="86" y="128" width="346" height="62" rx="6" fill="var(--rs-surface)" stroke="var(--rs-ok)" />
+      <text x="100" y="149" font-size="11" font-weight="700" fill="var(--rs-text)">Index Scan on users</text>
+      <rect x="360" y="135" width="60" height="20" rx="10" fill="var(--rs-ok-soft)" stroke="var(--rs-ok)" />
+      <text x="390" y="149" font-size="9.5" font-weight="700" text-anchor="middle" fill="var(--rs-ok)">11.8%</text>
+      <text x="100" y="170" font-size="9.5" font-family="monospace" fill="var(--rs-muted)">Index Cond: (active = true) · 2.1 ms</text>
+
+      <!-- Child 2: Slow Seq Scan -->
+      <rect x="86" y="212" width="346" height="90" rx="6" fill="var(--rs-surface)" stroke="var(--rs-err)" stroke-width="1.5" />
+      <text x="100" y="233" font-size="11" font-weight="700" fill="var(--rs-text)">Seq Scan on orders</text>
+      <rect x="300" y="219" width="54" height="20" rx="10" fill="var(--rs-err-soft)" stroke="var(--rs-err)" />
+      <text x="327" y="233" font-size="9" font-weight="700" text-anchor="middle" fill="var(--rs-err)">SLOW</text>
+      <rect x="360" y="219" width="60" height="20" rx="10" fill="var(--rs-err-soft)" stroke="var(--rs-err)" />
+      <text x="390" y="233" font-size="9.5" font-weight="700" text-anchor="middle" fill="var(--rs-err)">88.2%</text>
+      <text x="100" y="254" font-size="9.5" font-family="monospace" fill="var(--rs-muted)">Filter: (total_cents &gt; 5000) · 84.6 ms</text>
+      <text x="100" y="274" font-size="9" fill="var(--rs-err)">Flagged: cost ≥ 35%, Seq Scan, or time ≥ 50 ms</text>
+      <text x="100" y="290" font-size="9" fill="var(--rs-muted)">Auto-runs EXPLAIN (FORMAT JSON) / QUERY PLAN</text>
+
+      <!-- Right Panel: Interactive ERD Canvas -->
+      <rect x="470" y="14" width="434" height="312" rx="8" fill="var(--rs-canvas)" stroke="var(--rs-border)" />
+      <text x="484" y="36" font-size="11" font-weight="700" fill="var(--rs-cyan)">INTERACTIVE PAN/ZOOM ERD CANVAS</text>
+
+      <!-- Toolbar strip -->
+      <rect x="484" y="46" width="406" height="26" rx="4" fill="var(--rs-surface)" stroke="var(--rs-border)" />
+      <text x="496" y="63" font-size="9.5" fill="var(--rs-muted)">Zoom + / - · Reset View · Drag Tables · Toggle Mermaid Source</text>
+
+      <!-- Table 1: roles -->
+      <rect x="492" y="92" width="150" height="88" rx="6" fill="var(--rs-surface)" stroke="var(--rs-purple)" />
+      <rect x="492" y="92" width="150" height="24" rx="5" fill="var(--rs-elevated)" />
+      <text x="567" y="108" font-size="10.5" font-weight="700" text-anchor="middle" fill="var(--rs-text)">roles</text>
+      <text x="502" y="134" font-size="9.5" font-family="monospace" fill="var(--rs-warn)">PK  id : int</text>
+      <text x="502" y="152" font-size="9.5" font-family="monospace" fill="var(--rs-text)">    name : text</text>
+
+      <!-- Table 2: users -->
+      <rect x="720" y="92" width="166" height="106" rx="6" fill="var(--rs-surface)" stroke="var(--rs-rust)" />
+      <rect x="720" y="92" width="166" height="24" rx="5" fill="var(--rs-elevated)" />
+      <text x="803" y="108" font-size="10.5" font-weight="700" text-anchor="middle" fill="var(--rs-text)">users</text>
+      <text x="730" y="134" font-size="9.5" font-family="monospace" fill="var(--rs-warn)">PK  id : bigint</text>
+      <text x="730" y="152" font-size="9.5" font-family="monospace" fill="var(--rs-text)">    email : text</text>
+      <text x="730" y="170" font-size="9.5" font-family="monospace" fill="var(--rs-cyan)">FK  role_id : int</text>
+
+      <!-- Table 3: orders -->
+      <rect x="598" y="218" width="184" height="94" rx="6" fill="var(--rs-surface)" stroke="var(--rs-ok)" />
+      <rect x="598" y="218" width="184" height="24" rx="5" fill="var(--rs-elevated)" />
+      <text x="690" y="234" font-size="10.5" font-weight="700" text-anchor="middle" fill="var(--rs-text)">orders</text>
+      <text x="608" y="260" font-size="9.5" font-family="monospace" fill="var(--rs-warn)">PK  id : bigint</text>
+      <text x="608" y="278" font-size="9.5" font-family="monospace" fill="var(--rs-cyan)">FK  user_id : bigint</text>
+      <text x="608" y="296" font-size="9.5" font-family="monospace" fill="var(--rs-text)">    total_cents : int</text>
+
+      <!-- Crow's foot edges -->
+      <line x1="642" y1="136" x2="720" y2="136" stroke="var(--rs-cyan)" stroke-width="1.5" />
+      <line x1="708" y1="136" x2="720" y2="130" stroke="var(--rs-cyan)" stroke-width="1.4" />
+      <line x1="708" y1="136" x2="720" y2="142" stroke="var(--rs-cyan)" stroke-width="1.4" />
+      <text x="681" y="128" font-size="8.5" text-anchor="middle" fill="var(--rs-muted)">role_id</text>
+
+      <path d="M 803 198 L 803 265 L 782 265" fill="none" stroke="var(--rs-rust)" stroke-width="1.5" />
+      <line x1="792" y1="265" x2="782" y2="259" stroke="var(--rs-rust)" stroke-width="1.4" />
+      <line x1="792" y1="265" x2="782" y2="271" stroke="var(--rs-rust)" stroke-width="1.4" />
+      <text x="838" y="256" font-size="8.5" text-anchor="middle" fill="var(--rs-muted)">user_id</text>
+    </svg>
+  </div>
+  <figcaption class="rs-diagram-caption">
+    Left: Visual <code>EXPLAIN</code> parses PostgreSQL JSON plans and SQLite <code>EXPLAIN QUERY PLAN</code> rows into cost percentages with automatic slow-node highlighting. Right: Interactive ERD renders draggable table nodes, <code>PK</code>/<code>FK</code> badges, crow's-foot relationships, and raw Mermaid export.
+  </figcaption>
+</figure>

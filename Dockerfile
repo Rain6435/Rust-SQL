@@ -52,5 +52,5 @@ COPY --from=builder /usr/src/rust-sql/target/release/Rust-SQL /usr/local/bin/Rus
 EXPOSE 8080
 ENTRYPOINT ["Rust-SQL"]
 # Needs TLS (web.tlsCertPath / web.tlsKeyPath in /data/rust-sql.json) and an admin account;
-# see docs/app/web-server.md.
+# see https://rain6435.github.io/Rust-SQL/interfaces/web-ui/ (docs/src/content/docs/interfaces/web-ui.mdx).
 CMD ["--web", "--bind", "0.0.0.0", "--port", "8080"]

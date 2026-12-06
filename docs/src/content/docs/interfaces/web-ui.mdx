@@ -1,0 +1,87 @@
+---
+title: Multi-User Web UI
+description: Shareable, TLS-encrypted multi-user web server powered by axum, Argon2id accounts, per-connection grants, Read-Only mode, and audit logging.
+---
+
+import { Steps, Aside } from '@astrojs/starlight/components';
+import WebSecurityDiagram from '../../../components/WebSecurityDiagram.astro';
+
+The **Multi-User Web UI** (`--web`) turns Rust-SQL into a shareable, team-ready SQL server built on `axum` and `rustls`. Administrators manage accounts and saved connections in a central `rust-sql.db` application database, granting users access only to the specific database connections they need.
+
+<WebSecurityDiagram />
+
+## First Start & Deployment
+
+<Steps>
+1. **Create the first administrator account.**
+   Passwords must be at least **12 characters** long and are read without terminal echo (or from stdin with `--password-stdin` so secrets never appear in shell history):
+
+   ```bash
+   Rust-SQL users create --admin --username alice
+   Rust-SQL users list
+   ```
+
+2. **Configure TLS in `rust-sql.json`.**
+   Any non-loopback bind address (such as `0.0.0.0` or a LAN IP) **requires** both `tlsCertPath` and `tlsKeyPath`:
+
+   ```json
+   {
+     "web": {
+       "bindAddress": "0.0.0.0",
+       "port": 8443,
+       "tlsCertPath": "/etc/rust-sql/fullchain.pem",
+       "tlsKeyPath": "/etc/rust-sql/privkey.pem",
+       "allowedHosts": ["sql.example.com:8443", "sql.example.com"],
+       "sessionTtlHours": 12,
+       "maxConcurrentRequestsPerSession": 8
+     }
+   }
+   ```
+
+3. **Start the Web Server.**
+   ```bash
+   Rust-SQL --web
+   ```
+   For **local loopback development only**, you can omit TLS by explicitly opting into `--insecure-http` (or `"allowInsecureHttp": true`):
+   ```bash
+   Rust-SQL --web --insecure-http --port 8080
+   ```
+</Steps>
+
+### Startup Fail-Closed Checks
+
+The web server refuses to start—printing the exact reason—if any of the following conditions hold:
+
+- A non-loopback `--bind` / `bindAddress` is configured without valid TLS certificate and key PEM files.
+- TLS is omitted without explicit `--insecure-http` / `allowInsecureHttp: true` (and plain HTTP is always refused off loopback).
+- Zero user accounts exist in `rust-sql.db`.
+- No master key provider is reachable (see [Encryption & Keychain](/Rust-SQL/security/encryption-and-keychain/)).
+
+<Aside type="caution" title="Headless Servers & Docker Containers">
+  On Linux servers or containers without D-Bus Secret Service, provide `RUST_SQL_MASTER_KEY` or `RUST_SQL_KEYFILE=/data/master.key` so the web server can load/store encrypted connection passwords cleanly.
+</Aside>
+
+## Security Controls & Isolation
+
+| Area | Enforcement & Behavior |
+| --- | --- |
+| **Accounts (`appdb`)** | Stored in SQLite `rust-sql.db` next to `rust-sql.json`. Passwords use **Argon2id** PHC strings (minimum 12 characters). Unknown usernames and wrong passwords return an identical `401` response. |
+| **Sessions** | Random 256-bit `rust_sql_session` cookie (`HttpOnly; Secure; SameSite=Strict; Path=/`). Only its **SHA-256 hash** is stored in `rust-sql.db`. Default TTL is `12` hours (`web.sessionTtlHours`); revoked immediately on sign-out, password reset, account deletion, or `USERS_REVOKE_SESSIONS`. |
+| **CSRF Protection** | Every state-changing `POST` endpoint (all `/api/ipc`, `/api/ipc/import`, and `/api/logout`) requires the session's `X-CSRF-Token` header; mismatches return `403`. |
+| **Login Rate Limiter** | Up to **5 failed attempts** per username and per source IP within **15 minutes**, after which requests fail with `429 Too Many Requests` + `Retry-After`. |
+| **Host Validation** | Every request's `Host` header must match `web.allowedHosts` (defaults to the bound IP/port plus `localhost:<port>` on loopback); mismatches fail with `421 Misdirected Request`. |
+| **Security Headers** | Responses set `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cache-Control: no-store`, `Content-Security-Policy: frame-ancestors 'none'; base-uri 'none'; form-action 'self'`, and `Strict-Transport-Security` when TLS is active. |
+| **Request & Concurrency Caps** | `/api/ipc` payloads are capped at `1 MiB` (`413`); `/api/ipc/import` accepts import events up to `16 MiB`. Each session has a semaphore cap of `8` concurrent requests (`429` when saturated). |
+| **Per-Connection Grants** | `connection_grants` maps users to saved connection IDs. Every connection, metadata, autocomplete, import, and query IPC event re-checks the grant (`403` + audited on denial). |
+| **Session Isolation** | Each authenticated browser session owns its own isolated `DatabaseFacade` and SSH tunnel state—one user's active connection is never visible to another. |
+| **Read-Only Session Mode** | Sessions support toggling Read-Only mode via `WEB_GET_READ_ONLY` and `WEB_SET_READ_ONLY`, blocking non-read-only queries at the AST guardrail and locking the DB session (`src/web/ipc_db_readonly.rs`). |
+| **Zero Secret Leakage** | Clients never send encryption keys and never receive plaintext secrets; responses expose `hasPassword`, `sshHasPassword`, `sshHasPrivateKey`, `sshHasPassphrase`, and `sslHasKey` booleans instead. |
+
+## Audit Log (`audit_events`)
+
+All security-relevant and execution actions across Web, GUI, TUI, and CLI (recorded as the `local` actor for in-process front ends) are appended to `audit_events` in `rust-sql.db`:
+
+- **Recorded:** Logins, failed/rate-limited logins, sign-outs, user & grant CRUD, session revocations, connection edits/deletions, refused authorization checks, SSH host-key approvals/deletions, CSV/JSON imports (table + row count), and every executed statement (timestamp, actor, IP, connection ID, statement type, row count, and success/failure outcome).
+- **Omitted by design:** Raw SQL query text, parameter values, passwords, session cookies, and CSRF tokens are **never** written to `audit_events`.
+
+Administrators inspect audit entries in the Web UI Admin panel or via the `AUDIT_LIST` IPC event (up to 1,000 recent rows). See the full [Web IPC & HTTP API Reference](/Rust-SQL/reference/web-ipc-api/).

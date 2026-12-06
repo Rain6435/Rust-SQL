@@ -1,0 +1,77 @@
+---
+title: Architecture
+description: Modular crate structure, 6 architectural layers, multi-session DatabaseFacade, KeyProvider seam, GUI performance invariants, and strict <=275-line rule.
+---
+
+import { FileTree, Aside } from '@astrojs/starlight/components';
+import ArchitectureDiagram from '../../../components/ArchitectureDiagram.astro';
+
+Rust-SQL is designed as a modular Rust crate (`rust_sql`) paired with a single multi-mode binary (`src/main.rs`) that shares every security, parsing, parameter-binding, and adapter capability across Desktop GUI, Terminal UI, Multi-User Web UI, and Headless CLI modes.
+
+<ArchitectureDiagram />
+
+## Source Directory Map
+
+<FileTree>
+- src/
+  - main.rs CLI router & mode dispatcher (--gui, --tui, --web, -e, --import, --erd, users)
+  - lib.rs Library crate root & public exports
+  - cli_batch.rs Headless --exec & --erd runner
+  - cli_import.rs Headless --import transactional CSV/JSON runner
+  - cli_users.rs Web account bootstrap CLI (users create / list)
+  - common/
+    - event.rs Canonical IPC & menu event constants
+    - types/ Server, Config, SslMode, WebConfig, QueryRowResult, HostKeyChallenge
+    - utils.rs Shared value & version formatting helpers
+  - core/
+    - ai_assistant.rs Disabled-by-default schema-only AI SQL prompt & client
+    - appdb/ SQLite application DB (Argon2id users, SHA-256 sessions, grants, audit_events)
+    - bookmarks.rs Saved SQL bookmarks & execution history
+    - catalog.rs Schema-grouped catalog model (mviews, sequences, enums, extensions, roles)
+    - config/ Config path resolution, atomic save & sanitization
+    - connection_string.rs Bidirectional URI parser & masked URI builder
+    - crypto.rs XChaCha20-Poly1305 v2 AEAD with HKDF-SHA256 subkeys & AAD
+    - dba.rs Live activity, locks, and storage diagnostic SQL builders
+    - dba_dump.rs Env-secret-only pg_dump, pg_restore, mysqldump, sqlite3 runner
+    - explain_plan.rs PostgreSQL JSON & SQLite EXPLAIN plan parser + slow-node detector
+    - export/ CSV, JSON, JSONL, Markdown & SQL INSERT exporters + clipboard
+    - grid_edit.rs Staged inline cell editing, SQL diff generator, TSV copy, FK jump
+    - history.rs Privacy policy (placeholder-only default, excludeFromHistory)
+    - import/ CSV/TSV/JSON/JSONL parser, column auto-mapper & atomic transaction importer
+    - keys/ KeyProvider trait, OsKeychainProvider, EnvKeyProvider & 0600 KeyfileProvider
+    - params/ Placeholder scanner, prepared-statement rewriter & display-only formatter
+    - profile_import.rs ~/.pgpass, pg_service.conf, DBeaver & TablePlus profile importers
+    - result_ops/ Filtering/sorting on references, column profiler & Mermaid ERD generator
+    - safety/ Dialect-aware sqlparser AST safety & Read-Only classifier
+    - schema_designer.rs Visual CREATE TABLE & ALTER TABLE DDL generator
+    - schema_diff.rs Schema snapshot comparator & idempotent migration SQL emitter
+    - sql_formatter/ Dialect-aware SQL beautifier & tokenizer
+    - sql_identifier/ Multi-statement splitter (dollar-quote & UTF-8 safe) & classifier
+    - table_browse.rs Keyset/cursor & OFFSET table browse query builder + rich cell classifier
+    - tunnel/ russh direct-tcpip bastion forwarding, TOFU pin store & secret redactor
+    - updater/ GitHub Releases checker, SHA-256 verifier & self-replace updater
+    - workspace.rs rust-sql.workspace.json snapshot builder/loader
+  - adapters/
+    - registry.rs Built-in 7-dialect registry, identifier quoting & SELECT TOP/LIMIT
+    - emulation.rs Explicit --emulate opt-in switch
+    - facade/ Multi-session DatabaseFacade (connect_named, paging, import, scripts)
+    - sqlite/ Bundled rusqlite 3.54+ driver with SQLITE_OPEN_READ_ONLY & interrupt handle
+    - dialect_adapters/ Live drivers (live_pg + rustls, live_mysql, live_mssql, live_cassandra, live_ddl) + seeded emulator
+  - state/
+    - mod.rs AppStore combining 14 state slices, DatabaseFacade, Bookmarks & KeyProvider
+  - gui/ Native eframe/egui app shell, GuiAsyncBridge, vector icons, themes, ERD canvas, modals
+  - tui/ ratatui + crossterm terminal workspace, import, params & completion popups
+  - web/ axum HTTPS server, login rate-limiter, CSRF/Host guards, session isolation & IPC handlers
+</FileTree>
+
+## Core Architectural Invariants
+
+1. **Strict `<= 275` Lines & `//!` Rustdoc Rule:** Every `.rs` file in `src/` and `tests/` must be at most **275 lines** and begin with module-level `//!` Rustdoc comments. This is enforced automatically by both `.githooks/pre-commit` and `test_codebase_modularization_and_documentation_invariant` inside `tests/store_ipc_tui_suite.rs`, alongside `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items` in CI.
+2. **Test-Only `KeyProvider` Isolation:** `InMemoryKeyProvider` is exposed only through `_for_tests` constructors—production code paths always route through `system_key_provider()` (`RUST_SQL_MASTER_KEY` → `RUST_SQL_KEYFILE` → `OsKeychainProvider`).
+3. **Multi-Session Routing (`DatabaseFacade`):** `sessions_by_id` enables simultaneous live connections across multiple tabs without dropping other connections, while isolating each Web UI session inside its own `WebIpcState`.
+4. **GUI Frame Performance:** `AppStore` shares query results via `Arc<Vec<QueryRowResult>>`, filters/sorts rows by reference (`filter_result_refs` / `sort_result_refs`), and caches `AppTheme` + zoom state per context so 60fps frames perform minimal allocations.
+5. **Release Optimization:** `[profile.release]` uses `lto = "thin"`, `codegen-units = 4`, and `panic = "unwind"` for compact, fast binaries.
+
+<Aside type="note">
+  Zero occurrences of legacy terminology checked by `.githooks/pre-commit` may appear in any committed file.
+</Aside>

@@ -23,10 +23,10 @@ The following versions of **Rust-SQL** currently receive security updates:
    - `DELETE` and `UPDATE` without a top-level `WHERE` (a `WHERE` in a comment or a subquery does not count), `DROP TABLE`/`SCHEMA`/`DATABASE`, and `TRUNCATE` require confirmation.
 3. **Prepared-Statement Parameter Binding (`src/core/params/`)**:
    - Named (`:param`, `@param`) and positional (`$1`) parameters are sent through the driver's prepared-statement API with their type (text, number, boolean, `NULL`), never pasted into the SQL text. The copy with values filled in, shown in history, is labeled "display only, not executed".
-4. **Web Server Accounts, Sessions, and TLS (`src/web/`, `src/core/appdb/`)**: see [docs/app/web-server.md](docs/app/web-server.md).
+4. **Web Server Accounts, Sessions, and TLS (`src/web/`, `src/core/appdb/`)**: see the [Multi-User Web UI documentation](https://rain6435.github.io/Rust-SQL/interfaces/web-ui/) ([source](docs/src/content/docs/interfaces/web-ui.mdx)).
 5. **SSH Tunnels with Pinned Host Keys (`src/core/tunnel/`)**: trust on first use with a 180-day re-confirmation timer; a changed key is refused.
 
-The [threat model](docs/security/threat-model.md) describes what these controls protect against, what they do not, and the known gaps.
+The [threat model](https://rain6435.github.io/Rust-SQL/security/threat-model/) ([source](docs/src/content/docs/security/threat-model.mdx)) describes what these controls protect against, what they do not, and the known gaps.
 
 ## Reporting a Vulnerability
 

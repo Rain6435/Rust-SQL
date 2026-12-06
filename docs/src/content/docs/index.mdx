@@ -1,0 +1,88 @@
+---
+title: Rust-SQL
+description: A fast, lightweight, cross-database SQL client written in Rust — Desktop GUI, Terminal UI, Multi-user Web UI & Headless CLI.
+template: splash
+hero:
+  tagline: Fast, security-first cross-database SQL client in Rust — featuring a native Desktop GUI, Terminal UI, Multi-user Web UI, and Headless CLI across seven live database engines.
+  image:
+    file: ../../assets/logo.png
+    alt: Rust-SQL Logo
+  actions:
+    - text: Quick Start
+      link: /Rust-SQL/getting-started/quick-start/
+      icon: right-arrow
+      variant: primary
+    - text: Architecture & Source
+      link: /Rust-SQL/development/architecture/
+      icon: laptop
+      variant: secondary
+---
+
+import { Card, CardGrid, LinkCard } from '@astrojs/starlight/components';
+import EngineSupportGrid from '../../components/EngineSupportGrid.astro';
+import InterfaceShowcase from '../../components/InterfaceShowcase.astro';
+import ArchitectureDiagram from '../../components/ArchitectureDiagram.astro';
+
+## Seven Built-In Live Database Engines
+
+Rust-SQL connects natively to **PostgreSQL**, **Amazon Redshift**, **SQLite**, **MySQL**, **MariaDB**, **Microsoft SQL Server**, and **Apache Cassandra** using pure-Rust async drivers—plus explicit opt-in emulation (`--emulate`) for offline prototyping.
+
+<EngineSupportGrid />
+
+## Four Built-In Interfaces, One Engine
+
+Run Rust-SQL natively on your workstation, over SSH inside a terminal, as a TLS-encrypted multi-user web server, or headlessly inside CI/CD pipelines.
+
+<InterfaceShowcase />
+
+## Designed for Safety, Speed, and Craft
+
+<CardGrid>
+  <Card title="Fail-Closed AST Safety & Read-Only" icon="approve-check-circle">
+    Every statement is parsed into a dialect-specific <code>sqlparser</code> AST before running. Read-Only mode additionally locks the live database session (e.g. <code>TRANSACTION READ ONLY</code> or <code>SQLITE_OPEN_READ_ONLY</code>).
+  </Card>
+  <Card title="XChaCha20-Poly1305 & Keychain" icon="seti:lock">
+    Saved database passwords, SSH passphrases, and SSH host-key pins are encrypted with HKDF-SHA256 subkeys derived from an OS Keychain master key—or opt-in headless <code>0600</code> keyfiles.
+  </Card>
+  <Card title="Typed Prepared Parameters" icon="puzzle">
+    Detects <code>:named</code>, <code>@named</code>, and <code>$1</code> placeholders outside strings and comments, binds values natively with preserved types, and keeps values out of query history by default.
+  </Card>
+  <Card title="Visual ERD, EXPLAIN & Schema Tools" icon="magnifier">
+    Inspect interactive pan/zoom ER diagrams, cost-annotated visual <code>EXPLAIN</code> trees, live DDL reconstruction, a Visual Table Designer, and idempotent Schema Diff migrations.
+  </Card>
+  <Card title="Inline Grid Editing & Cell Inspector" icon="list-format">
+    Stage cell updates, duplicate/delete rows with transactional SQL diff previews, jump across Foreign Keys, copy rectangular TSV ranges, and inspect JSON/UUID/Hex values in a side drawer.
+  </Card>
+  <Card title="Privacy-First Optional AI Assistant" icon="rocket">
+    Disabled by default. Supports local Ollama, OpenAI-compatible, and Anthropic endpoints—sending only table/column metadata, never row data or credentials, and never auto-executing SQL.
+  </Card>
+</CardGrid>
+
+## System Architecture
+
+<ArchitectureDiagram />
+
+## Explore the Documentation
+
+<CardGrid>
+  <LinkCard
+    title="Installation & Upgrades"
+    description="Pre-built binaries with SHA-256 verification, self-updater, Docker, and building from source."
+    href="/Rust-SQL/getting-started/installation/"
+  />
+  <LinkCard
+    title="Security & Threat Model"
+    description="Deep dive into credential encryption, SSH bastion TOFU pinning, web RBAC, and trust boundaries."
+    href="/Rust-SQL/security/threat-model/"
+  />
+  <LinkCard
+    title="Configuration & CLI Reference"
+    description="Complete schema for rust-sql.json, environment variables, CLI flags, and Web IPC events."
+    href="/Rust-SQL/reference/configuration/"
+  />
+  <LinkCard
+    title="Keyboard Shortcuts"
+    description="Verified keybindings for both the Desktop GUI and Terminal UI."
+    href="/Rust-SQL/reference/keyboard-shortcuts/"
+  />
+</CardGrid>

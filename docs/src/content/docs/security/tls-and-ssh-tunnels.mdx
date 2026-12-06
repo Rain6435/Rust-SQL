@@ -1,0 +1,64 @@
+---
+title: TLS & SSH Bastion Tunnels
+description: Database TLS/mTLS verification modes via tokio-rustls and SSH bastion port forwarding via russh with encrypted TOFU host-key pinning.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import SshTlsFlowDiagram from '../../../components/SshTlsFlowDiagram.astro';
+
+Rust-SQL secures database traffic in transit with **pure-Rust `rustls` TLS** (including custom CA bundles and mutual TLS) and **SSH bastion port forwarding** powered by `russh`.
+
+<SshTlsFlowDiagram />
+
+## Database TLS / SSL Configuration
+
+Database TLS settings live under `ssl` in each `Server` profile (`src/common/types/ssl.rs`)—either as a shorthand boolean (`true` = `verify-full`, `false` = `disable`) or an explicit details object:
+
+```json
+{
+  "ssl": {
+    "mode": "verify-full",
+    "ca": "/etc/ssl/certs/rds-combined-ca-bundle.pem",
+    "cert": "/home/alice/.postgresql/client.crt",
+    "key": "/home/alice/.postgresql/client.key"
+  }
+}
+```
+
+### Verification Modes (`SslMode`)
+
+| Mode | Encryption | Server Cert Chain | Hostname Verification | Notes |
+| --- | --- | --- | --- | --- |
+| `disable` | Plaintext | No | No | Use only on trusted loopback or inside an authenticated SSH tunnel |
+| `prefer` | Best-effort TLS | Optional | Optional | Attempts TLS first; falls back to plaintext if server declines SSL |
+| `require` | Mandatory TLS | No | No | Protects against passive eavesdropping only |
+| `verify-ca` | Mandatory TLS | **Yes** | No | Verifies cert against system or custom `ca` PEM bundle |
+| `verify-full` *(default when `ssl: true`)* | Mandatory TLS | **Yes** | **Yes** | Prevents MITM impersonation; supports mTLS via `cert` + `key` |
+
+On PostgreSQL and Redshift (`src/adapters/dialect_adapters/live_pg_tls.rs`), the exact configured `PgRustlsConnect` connector is also passed to `CancelToken::cancel_query`, ensuring query cancellations stay encrypted and verified.
+
+## SSH Bastion Tunnels (`src/core/tunnel/`)
+
+When `ssh` is configured on a connection profile, Rust-SQL authenticates to the bastion with `russh` and forwards database traffic over an SSH `direct-tcpip` channel:
+
+- **Bastion-side DNS resolution:** The target database `host` and `port` are resolved by the bastion itself, reaching private VPC/internal databases (`postgres-private:5432`) that have no public IP or port. Rust-SQL **never** falls back to connecting to the database directly.
+- **Strict single-method authentication:** Rust-SQL attempts **exactly one** authentication method in this priority order and never falls back silently if it fails:
+  1. **SSH Agent** (`useAgent: true`, via `SSH_AUTH_SOCK` or OpenSSH agent pipe on Windows)
+  2. **Private Key** (`privateKey` path + optional encrypted `passphrase` or interactive prompt)
+  3. **Password** (encrypted in `rust-sql.json`)
+- **Zero secret leaks:** Passwords, passphrases, PEM private key contents, and agent socket paths are scrubbed via `Redactor` (`Zeroizing`) from all logs and error messages.
+
+## SSH Host-Key Pinning (TOFU + 180-Day Timer)
+
+Trusted bastion fingerprints are stored inside `rust-sql.json` under `"sshHostKeys"` as a **single encrypted XChaCha20-Poly1305 ciphertext** (`Purpose::HOST_KEY_PINS`). Someone who can read or edit `rust-sql.json` without the master key cannot view your trusted bastions or forge/tamper with pins.
+
+| Handshake State | Rust-SQL Behavior | Resolution |
+| --- | --- | --- |
+| **Unknown `host:port`** | Refuses with `HostKeyUnknown` (`hostKeyChallenge`) | Compare the displayed `SHA256:...` fingerprint out-of-band (`ssh-keyscan` or admin) and approve in GUI, TUI, Web UI, or `--trust-host-key SHA256:...` |
+| **Pin matches, age ≤ 180 days** | Connects immediately | — |
+| **Pin matches, age > 180 days** | Refuses with `HostKeyReconfirmationRequired` | Re-verify the fingerprint to reset `approved_at` |
+| **Fingerprint differs from pin** | Refuses with `HostKeyChanged` (**no in-app bypass**) | Confirm with your admin whether the host key legitimately rotated; delete the pin in **Settings → Trusted SSH Host Keys** (or via Web Admin `SSH_HOST_KEY_DELETE`), which writes an audit row, then approve the new key |
+
+<Aside type="caution" title="Keychain Mandatory for SSH Tunnels">
+  If the active `KeyProvider` cannot unlock `sshHostKeys` (for example, missing OS keychain on headless Linux without a keyfile), all SSH tunnels fail closed rather than connecting unverified.
+</Aside>

@@ -83,10 +83,10 @@ jobs:
         run: |
           VERSION="${GITHUB_REF_NAME:-${{ inputs.tag || 'v1.39.0' }}}"
           STAGE_DIR="${BINARY_NAME}-${VERSION}-${{ matrix.target }}"
-          mkdir -p "dist/${STAGE_DIR}"
+          mkdir -p "dist/${STAGE_DIR}/docs"
           cp "target/${{ matrix.target }}/release/${BINARY_NAME}" "dist/${STAGE_DIR}/"
           cp README.md LICENSE CHANGELOG.md "dist/${STAGE_DIR}/"
-          cp -r docs "dist/${STAGE_DIR}/"
+          cp -r docs/src/content/docs/. "dist/${STAGE_DIR}/docs/"
           tar -C dist -czf "dist/${STAGE_DIR}.tar.gz" "${STAGE_DIR}"
           cd dist && sha256sum "${STAGE_DIR}.tar.gz" > "${STAGE_DIR}.tar.gz.sha256"
 
@@ -96,10 +96,10 @@ jobs:
         run: |
           $Version = if ($env:GITHUB_REF_NAME) { $env:GITHUB_REF_NAME } else { "${{ inputs.tag }}" }
           $StageDir = "$env:BINARY_NAME-$Version-${{ matrix.target }}"
-          New-Item -ItemType Directory -Force -Path "dist/$StageDir"
+          New-Item -ItemType Directory -Force -Path "dist/$StageDir/docs"
           Copy-Item "target/${{ matrix.target }}/release/$env:BINARY_NAME.exe" "dist/$StageDir/"
           Copy-Item README.md, LICENSE, CHANGELOG.md "dist/$StageDir/"
-          Copy-Item -Recurse docs "dist/$StageDir/"
+          Copy-Item -Recurse "docs/src/content/docs/*" "dist/$StageDir/docs/"
           Compress-Archive -Path "dist/$StageDir" -DestinationPath "dist/$StageDir.zip"
           $Hash = (Get-FileHash "dist/$StageDir.zip" -Algorithm SHA256).Hash.ToLower()
           "$Hash  $StageDir.zip" | Out-File -Encoding ascii "dist/$StageDir.zip.sha256"

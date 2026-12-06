@@ -1,0 +1,72 @@
+---
+title: Supported Databases & Drivers
+description: Live async drivers for PostgreSQL, Redshift, SQLite, MySQL, MariaDB, SQL Server, and Cassandra, plus opt-in emulation and roadmap engines.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import EngineSupportGrid from '../../../components/EngineSupportGrid.astro';
+
+Rust-SQL ships with **seven built-in live database drivers**. Connecting to a live engine never silently falls back to fake or emulated data—connection failures (wrong credentials, unreachable host, TLS verification failure, missing database) always report an explicit error naming the host, port, and database while redacting passwords.
+
+<EngineSupportGrid />
+
+## Dialect Capabilities Matrix
+
+| Dialect | Adapter Key | URI Scheme | Driver Crate | Param Style | Read-Only Session Backstop | Cancellation |
+| --- | --- | --- | --- | --- | --- | --- |
+| **PostgreSQL** | `postgresql` | `postgres://` | `tokio-postgres` + `tokio-rustls` | `$1`, `$2` | `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY` | `CancelToken` (TLS-aware) |
+| **Amazon Redshift** | `redshift` | `redshift://` | `tokio-postgres` + `tokio-rustls` | `$1`, `$2` | `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY` | `CancelToken` (TLS-aware) |
+| **SQLite** | `sqlite` | `file://` | `rusqlite` (`bundled`, `3.54+`) | `?1`, `?2` | `SQLITE_OPEN_READ_ONLY` (files) / `PRAGMA query_only` | `interrupt_handle` |
+| **MySQL** | `mysql` | `mysql://` | `mysql_async` (`default-rustls-ring`) | `?` | `SET SESSION TRANSACTION READ ONLY` | `KILL QUERY <conn_id>` |
+| **MariaDB** | `mariadb` | `mariadb://` | `mysql_async` (`default-rustls-ring`) | `?` | `SET SESSION TRANSACTION READ ONLY` | `KILL QUERY <conn_id>` |
+| **Microsoft SQL Server** | `sqlserver` | `mssql://` | `tiberius` (`tds73`, `rustls`) | `@P1`, `@P2` | AST guardrail (`sqlparser::dialect::MsSqlDialect`) | Task / token cancel |
+| **Apache Cassandra** | `cassandra` | `cassandra://` | `scylla` (`rustls-023`) | `?` | AST guardrail (`GenericDialect`) | N/A (CQL protocol) |
+
+## Engine-Specific Notes
+
+### PostgreSQL & Amazon Redshift
+
+- **Transport & TLS:** Full `rustls` encryption supporting `disable`, `prefer`, `require`, `verify-ca`, `verify-full`, custom Root CA PEM files, and Mutual TLS (client certificate + private key), plus `russh` SSH bastion tunneling. TLS configuration is preserved when issuing out-of-band `CancelToken` cancellations.
+- **Extended Binary Decoders (`src/adapters/dialect_adapters/live_pg_types.rs`):** Decodes `inet` and `cidr` (IPv4/IPv6 with prefix lengths), 16-byte binary `interval` values, `macaddr`/`macaddr8`, geometric primitives (`point`, `box`, `circle`, `lseg`), JSON/JSONB, UUID, numeric, and temporal values—with graceful fallback rendering for custom/unknown OIDs.
+- **Catalog & DDL Reconstruction:** Introspects databases, schemas, tables, views, routines, columns, triggers, indexes, constraints, Materialized Views, Sequences, Enums/Custom Types, Extensions, Partitions, and Roles, and reconstructs `CREATE TABLE`, `CREATE OR REPLACE VIEW`, and `CREATE FUNCTION`/`PROCEDURE` scripts.
+- **Visual EXPLAIN:** Runs `EXPLAIN (FORMAT JSON)` and renders cost percentages, estimated vs. actual rows, execution time, and slow-node badges.
+
+### SQLite
+
+- **Bundled Engine:** Compiled from `rusqlite 0.43` with bundled SQLite **3.54+** (fixing `CVE-2026-119375` / `RUSTSEC-2026-0459`), independent of the host OS `libsqlite3`.
+- **Timeouts & Read-Only:** Applies `busy_timeout` and interrupt timers for per-connection `statementTimeoutSecs`. Switching Read-Only mode reopens file databases with `SQLITE_OPEN_READ_ONLY` (dropping any active uncommitted transaction) or applies `PRAGMA query_only` for `:memory:` databases.
+- **Visual EXPLAIN:** Parses `EXPLAIN QUERY PLAN` (`id`, `parent`, `detail`) rows into the visual plan tree.
+
+### MySQL & MariaDB
+
+- **Pooled Async Driver (`mysql_async`):** Supports TLS (`SslOpts`), SSH tunnels, `KILL QUERY <conn_id>` cancellation, `SET SESSION MAX_EXECUTION_TIME` / timeout handling, and live `SHOW CREATE TABLE` / `information_schema` metadata.
+- **DBA Queries:** Inspects `information_schema.processlist`, `information_schema.innodb_trx`, and table/index storage metrics, plus `mysqldump` integration.
+
+### Microsoft SQL Server
+
+- **TDS 7.3+ (`tiberius`):** Supports SQL authentication, TLS encryption (`EncryptionLevel::Required` / `NotSupported`), `@P1` prepared parameters, SSH tunnels, schema/table/view/routine introspection, and `sys.dm_exec_requests` / `sys.dm_tran_locks` DBA queries.
+- **Batch Note:** Multi-statement non-select scripts return summed affected row counts across the TDS batch.
+
+### Apache Cassandra / ScyllaDB
+
+- **Native CQL (`scylla`):** Connects to cluster nodes over port `9042`, lists keyspaces and `system_schema` tables/columns, binds `?` prepared CQL parameters, and decodes CQL primitive/collection types.
+- **Limitations:** `CREATE TABLE` DDL script generation, CSV/JSON import, and mid-flight query cancellation are disabled for Cassandra (`scriptCreateTable`, `cancelQuery`).
+
+## Opt-In Emulation (`--emulate`)
+
+When prototyping or testing SQL without a live MySQL, MariaDB, SQL Server, Cassandra, or custom database instance running, you can explicitly opt in to the in-memory SQLite emulator (seeded with `roles`, `users`, and `email_view`):
+
+- Pass `--emulate` on the command line, **or**
+- Set `"emulateUnsupportedDialects": true` in `rust-sql.json`.
+
+<Aside type="caution" title="Emulated Data Warning">
+  Opt-in emulation **never** activates for PostgreSQL, Redshift, or SQLite (which always connect live). Whenever a connection uses the emulator, every interface prominently displays **`EMULATED — results are not from your server.`** (GUI banner & footer, TUI header & results border, Web red banner, CLI `stderr`).
+</Aside>
+
+## Planned Follow-On Engines & Cloud Auth
+
+Beyond the seven built-in live engines, the following integrations are tracked on the driver roadmap:
+
+1. **Analytical & Embedded Engines:** **DuckDB** (`.duckdb` / Parquet / Arrow), **ClickHouse** (HTTP/native OLAP), **Snowflake**, and **Google BigQuery** (REST/Arrow SQL with OAuth2 / Workload Identity Federation).
+2. **Enterprise & NoSQL Engines:** **Oracle Database** (`oracle` / `sibyl` via ODPI-C), **Redis / Valkey**, and **MongoDB** (via document/KV tab mode).
+3. **Cloud IAM & Proxy Authentication:** AWS RDS IAM SigV4 short-lived tokens, GCP Cloud SQL Auth Proxy / IAM tokens, and Azure Entra ID (MSI/OAuth2) for Azure PostgreSQL and Azure SQL.

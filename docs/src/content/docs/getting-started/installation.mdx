@@ -1,0 +1,114 @@
+---
+title: Installation
+description: Install Rust-SQL via pre-built release archives, self-updater, Docker, or building from Rust source.
+---
+
+import { Tabs, TabItem, Steps, Aside } from '@astrojs/starlight/components';
+
+Rust-SQL ships as a single, self-contained binary containing the Desktop GUI (`--gui`), Terminal UI (`--tui`), Web Server (`--web`), and Headless CLI (`-e`, `--import`, `--erd`). SQLite **3.54+** is bundled directly into the binary—no system `libsqlite3` library is required.
+
+## Pre-Built Release Binaries
+
+Official release archives are published on [GitHub Releases](https://github.com/Rain6435/Rust-SQL/releases) for five target triples:
+
+| Platform | Architecture | Target Triple | Archive Format |
+| --- | --- | --- | --- |
+| **Linux** | x86_64 (glibc) | `x86_64-unknown-linux-gnu` | `.tar.gz` |
+| **Linux** | ARM64 (aarch64) | `aarch64-unknown-linux-gnu` | `.tar.gz` |
+| **macOS** | Apple Silicon | `aarch64-apple-darwin` | `.tar.gz` |
+| **macOS** | Intel | `x86_64-apple-darwin` | `.tar.gz` |
+| **Windows** | x86_64 | `x86_64-pc-windows-msvc` | `.zip` |
+
+<Steps>
+1. Download the archive and `SHA256SUMS.txt` (or `<archive>.sha256`) from [GitHub Releases](https://github.com/Rain6435/Rust-SQL/releases).
+
+2. Verify the SHA-256 checksum before extracting:
+   ```bash
+   sha256sum -c Rust-SQL-v2.1.4-x86_64-unknown-linux-gnu.tar.gz.sha256
+   ```
+
+3. Extract and place `Rust-SQL` on your `PATH`:
+   ```bash
+   tar -xzf Rust-SQL-v2.1.4-x86_64-unknown-linux-gnu.tar.gz
+   sudo install -m 0755 Rust-SQL-v2.1.4-x86_64-unknown-linux-gnu/Rust-SQL /usr/local/bin/Rust-SQL
+   ```
+</Steps>
+
+## Built-In Self-Updater
+
+Once installed, Rust-SQL can check GitHub Releases, verify the `.sha256` checksum, and atomically replace its own executable (`self-replace`):
+
+```bash
+# Check whether a newer version is available
+Rust-SQL --check-update
+
+# Download, verify SHA-256, and replace the running binary
+Rust-SQL --update
+```
+
+In the Desktop GUI, choose **Help → Check for Updates** from the top menu bar.
+
+## Building from Source
+
+Building requires **Rust 1.89+** (`stable` toolchain via [rustup](https://rustup.rs/)).
+
+<Tabs>
+  <TabItem label="Ubuntu / Debian">
+    Install the GTK3, Wayland/X11, OpenGL, FreeType, and OpenSSL development headers required by `eframe`/`egui` and `rfd`:
+
+    ```bash
+    sudo apt-get update && sudo apt-get install -y --no-install-recommends \
+      pkg-config libssl-dev \
+      libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev \
+      libxkbcommon-dev libxkbcommon-x11-dev libgtk-3-dev \
+      libgl1-mesa-dev libegl1-mesa-dev libfontconfig1-dev libfreetype-dev
+    ```
+
+    Then clone and compile:
+
+    ```bash
+    git clone https://github.com/Rain6435/Rust-SQL.git
+    cd Rust-SQL
+    cargo build --release --locked
+    # Binary output: target/release/Rust-SQL
+    ```
+  </TabItem>
+  <TabItem label="macOS">
+    Install Xcode Command Line Tools (`xcode-select --install`), then build directly:
+
+    ```bash
+    git clone https://github.com/Rain6435/Rust-SQL.git
+    cd Rust-SQL
+    cargo build --release --locked
+    # Binary output: target/release/Rust-SQL
+    ```
+  </TabItem>
+  <TabItem label="Windows">
+    Install the **Visual Studio C++ Build Tools** (MSVC linker + Windows SDK) via `rustup`, then build:
+
+    ```powershell
+    git clone https://github.com/Rain6435/Rust-SQL.git
+    cd Rust-SQL
+    cargo build --release --locked
+    # Binary output: target\release\Rust-SQL.exe
+    ```
+  </TabItem>
+</Tabs>
+
+## Docker (Multi-User Web UI)
+
+The repository includes a multi-stage `Dockerfile` and `docker-compose.yml` configured to serve the Web UI on port `8080` with `RUST_SQL_HOME=/data`.
+
+<Aside type="caution" title="Headless Containers & Master Key">
+  Docker containers typically lack a running D-Bus Secret Service. Set `RUST_SQL_MASTER_KEY` or `RUST_SQL_KEYFILE` (see [Encryption & Keychain](/Rust-SQL/security/encryption-and-keychain/)) and configure TLS certificates (`web.tlsCertPath` / `web.tlsKeyPath`) before exposing a non-loopback address.
+</Aside>
+
+```bash
+# 1. Initialize an administrator account inside the persistent volume
+docker compose run --rm \
+  -e RUST_SQL_KEYFILE=/data/master.key \
+  rust-sql-web users create --admin --username admin
+
+# 2. Build and launch the Web UI container
+docker compose up --build
+```

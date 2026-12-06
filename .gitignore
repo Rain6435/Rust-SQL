@@ -12,6 +12,11 @@
 rust-sql.json
 .rust-sql.json
 
+# Documentation site build artifacts
+docs/node_modules/
+docs/dist/
+docs/.astro/
+
 # OS & Editor files
 .DS_Store
 Thumbs.db

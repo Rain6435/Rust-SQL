@@ -1,0 +1,91 @@
+---
+title: Quick Start
+description: Launch Rust-SQL in Desktop GUI, Terminal UI, Web UI, or Headless CLI mode in under a minute.
+---
+
+import { Tabs, TabItem, Steps, Aside } from '@astrojs/starlight/components';
+
+When launched without flags, `Rust-SQL` inspects `DISPLAY` and `WAYLAND_DISPLAY`:
+- If a graphical display is active, it opens the **Desktop GUI**.
+- Otherwise, it launches the **Terminal UI** (falling back to the Web server if no TTY is available).
+
+Choose your preferred mode below to get started immediately.
+
+<Tabs>
+  <TabItem label="Desktop GUI">
+    <Steps>
+    1. Start the native `eframe` / `egui` workspace:
+       ```bash
+       Rust-SQL --gui
+       ```
+       *(Or `cargo run -- --gui` from a source checkout.)*
+
+    2. On the **Connections Dashboard**, click **Add Server**, choose one of the 7 engines (`PostgreSQL`, `Redshift`, `SQLite`, `MySQL`, `MariaDB`, `SQL Server`, `Cassandra`), or paste a connection URI to auto-populate fields.
+
+    3. Click **Test** to verify connectivity, **Save** to store credentials encrypted in `rust-sql.json`, and **Connect** to open the Query Browser.
+
+    4. Press <kbd>Ctrl</kbd>-<kbd>Enter</kbd> (or <kbd>Cmd</kbd>-<kbd>Enter</kbd> on macOS) to run your query, or click **🔒 Read-Only** in the header to lock the session against writes.
+    </Steps>
+  </TabItem>
+
+  <TabItem label="Terminal UI (TUI)">
+    <Steps>
+    1. Start the `ratatui` terminal workspace (optionally locked to read-only):
+       ```bash
+       Rust-SQL --tui
+       # Or enforce Read-Only mode:
+       Rust-SQL --tui --read-only
+       ```
+
+    2. Use <kbd>a</kbd> to add a server profile or <kbd>↑</kbd>/<kbd>↓</kbd> and <kbd>Enter</kbd> to connect to an existing server.
+
+    3. Cycle between `TableList`, `QueryArea`, `Params` (when placeholders exist), and `QueryResults` with <kbd>Tab</kbd> or <kbd>Ctrl</kbd>-<kbd>E</kbd>.
+
+    4. Press <kbd>Ctrl</kbd>-<kbd>X</kbd> or <kbd>F5</kbd> to run SQL, <kbd>i</kbd> on a table to import CSV/JSON, and <kbd>m</kbd> in results to load the next page.
+    </Steps>
+  </TabItem>
+
+  <TabItem label="Multi-User Web UI">
+    <Steps>
+    1. Create the initial administrator account (passwords require at least **12 characters** and are read without echo):
+       ```bash
+       Rust-SQL users create --admin --username admin
+       ```
+
+    2. Launch the Web UI locally for development (plain HTTP is allowed **only** on loopback with `--insecure-http`):
+       ```bash
+       Rust-SQL --web --insecure-http --port 8080
+       ```
+
+    3. Open `http://127.0.0.1:8080` in your browser, sign in, grant connections to users under **Admin**, and query safely.
+
+    4. For team or LAN deployments, configure TLS certificates under `"web"` in `rust-sql.json` and omit `--insecure-http`. See [Multi-User Web UI](/Rust-SQL/interfaces/web-ui/).
+    </Steps>
+  </TabItem>
+
+  <TabItem label="Headless CLI">
+    Run one-off queries, export results to Markdown/JSON/CSV/SQL, import files transactionally, or generate Mermaid ER diagrams right from the shell:
+
+    ```bash
+    # Run ad-hoc SQL on an in-memory SQLite database
+    Rust-SQL -e "CREATE TABLE demo (id INT, tag TEXT); INSERT INTO demo VALUES (1, 'rust'); SELECT * FROM demo;" --format markdown
+
+    # Query a live PostgreSQL server in Read-Only mode
+    Rust-SQL --uri "postgres://user:pass@localhost:5432/app" \
+      --read-only \
+      -e "SELECT id, email FROM users ORDER BY id LIMIT 10" \
+      --format jsonl
+
+    # Generate a Mermaid erDiagram
+    Rust-SQL --uri "postgres://user:pass@localhost:5432/app" --erd > schema.mmd
+
+    # Import a CSV file inside a single database transaction
+    Rust-SQL --uri "postgres://user:pass@localhost:5432/app" \
+      --import users.csv --table users --schema public
+    ```
+  </TabItem>
+</Tabs>
+
+<Aside type="tip" title="Next Steps">
+  Learn how Rust-SQL handles [Supported Databases](/Rust-SQL/getting-started/databases/), review the [AST Safety & Read-Only Guardrail](/Rust-SQL/security/safety-and-readonly/), or import existing profiles from `~/.pgpass`, `pg_service.conf`, DBeaver, or TablePlus in [Connecting & Profiles](/Rust-SQL/guides/connecting-and-profiles/).
+</Aside>

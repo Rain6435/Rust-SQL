@@ -1,0 +1,305 @@
+/* ==========================================================================
+   Rust-SQL Documentation Theme
+   Mirrors src/gui/theme.rs: Deep Slate Foundry (Dark) & Drafting Paper (Light)
+   ========================================================================== */
+
+:root {
+  /* Deep Slate Foundry (Dark — Default / Dark Preference) */
+  --sl-color-accent-low: #3a1c10;
+  --sl-color-accent: #e57342;
+  --sl-color-accent-high: #fcc4ab;
+
+  --sl-color-bg: #11141a;
+  --sl-color-bg-nav: #181c24;
+  --sl-color-bg-sidebar: #141820;
+  --sl-color-bg-inline-code: #1d2330;
+  --sl-color-hairline-light: #2c3443;
+  --sl-color-hairline: #252d3b;
+  --sl-color-hairline-shade: #181c24;
+
+  --sl-color-white: #e6eaf2;
+  --sl-color-gray-1: #d4dae6;
+  --sl-color-gray-2: #b4bdd0;
+  --sl-color-gray-3: #8b95a7;
+  --sl-color-gray-4: #566176;
+  --sl-color-gray-5: #212732;
+  --sl-color-gray-6: #181c24;
+  --sl-color-black: #0c0e13;
+
+  /* Custom Rust-SQL Diagram & UI Tokens (Dark) */
+  --rs-canvas: #11141a;
+  --rs-surface: #181c24;
+  --rs-elevated: #212732;
+  --rs-border: #2c3443;
+  --rs-border-strong: #475569;
+  --rs-text: #e6eaf2;
+  --rs-muted: #8b95a7;
+  --rs-rust: #e57342;
+  --rs-rust-soft: rgba(229, 115, 66, 0.16);
+  --rs-cyan: #4ea8de;
+  --rs-cyan-soft: rgba(78, 168, 222, 0.16);
+  --rs-ok: #34d399;
+  --rs-ok-soft: rgba(52, 211, 153, 0.15);
+  --rs-warn: #fbbf24;
+  --rs-warn-soft: rgba(251, 191, 36, 0.15);
+  --rs-err: #f87171;
+  --rs-err-soft: rgba(248, 113, 113, 0.15);
+  --rs-purple: #a78bfa;
+  --rs-purple-soft: rgba(167, 139, 250, 0.15);
+
+  /* Dialect badge colors (Dark) */
+  --rs-pg: #60a5fa;
+  --rs-mysql: #f59e0b;
+  --rs-sqlite: #34d399;
+  --rs-mssql: #f87171;
+  --rs-cass: #a78bfa;
+
+  --rs-grid-dot: rgba(139, 149, 167, 0.14);
+}
+
+:root[data-theme='light'] {
+  /* Drafting Paper (Light) */
+  --sl-color-accent-low: #fce7de;
+  --sl-color-accent: #c84b1e;
+  --sl-color-accent-high: #7c2a0d;
+
+  --sl-color-bg: #f6f8fb;
+  --sl-color-bg-nav: #ffffff;
+  --sl-color-bg-sidebar: #eef1f5;
+  --sl-color-bg-inline-code: #e8edf4;
+  --sl-color-hairline-light: #cbd5e1;
+  --sl-color-hairline: #dbe2ec;
+  --sl-color-hairline-shade: #e2e8f0;
+
+  --sl-color-white: #131822;
+  --sl-color-gray-1: #1e293b;
+  --sl-color-gray-2: #334155;
+  --sl-color-gray-3: #5c677d;
+  --sl-color-gray-4: #94a3b8;
+  --sl-color-gray-5: #cbd5e1;
+  --sl-color-gray-6: #e2e8f0;
+  --sl-color-black: #ffffff;
+
+  /* Custom Rust-SQL Diagram & UI Tokens (Light) */
+  --rs-canvas: #eef1f5;
+  --rs-surface: #ffffff;
+  --rs-elevated: #e2e8f0;
+  --rs-border: #cbd5e1;
+  --rs-border-strong: #94a3b8;
+  --rs-text: #131822;
+  --rs-muted: #5c677d;
+  --rs-rust: #c84b1e;
+  --rs-rust-soft: rgba(200, 75, 30, 0.11);
+  --rs-cyan: #1d6fa5;
+  --rs-cyan-soft: rgba(29, 111, 165, 0.11);
+  --rs-ok: #059669;
+  --rs-ok-soft: rgba(5, 150, 105, 0.11);
+  --rs-warn: #d97706;
+  --rs-warn-soft: rgba(217, 119, 6, 0.12);
+  --rs-err: #dc2626;
+  --rs-err-soft: rgba(220, 38, 38, 0.11);
+  --rs-purple: #6d28d9;
+  --rs-purple-soft: rgba(109, 40, 217, 0.11);
+
+  /* Dialect badge colors (Light) */
+  --rs-pg: #2563eb;
+  --rs-mysql: #b45309;
+  --rs-sqlite: #059669;
+  --rs-mssql: #b91c1c;
+  --rs-cass: #6d28d9;
+
+  --rs-grid-dot: rgba(92, 103, 125, 0.16);
+}
+
+/* Blueprint dot-grid subtle backdrop on splash hero */
+[data-has-hero] .hero {
+  background-image: radial-gradient(var(--rs-grid-dot) 1px, transparent 1px);
+  background-size: 22px 22px;
+  border-radius: 1rem;
+  padding-inline: 1.25rem;
+}
+
+[data-has-hero] .hero img {
+  filter: drop-shadow(0 12px 24px rgba(0, 0, 0, 0.28));
+  border-radius: 16px;
+}
+
+/* Reusable Diagram Figure Card */
+.rs-diagram-card {
+  margin: 1.5rem 0;
+  border: 1px solid var(--rs-border);
+  border-radius: 0.75rem;
+  background: var(--rs-surface);
+  overflow: hidden;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.06);
+}
+
+.rs-diagram-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.65rem 1rem;
+  border-bottom: 1px solid var(--rs-border);
+  background: var(--rs-canvas);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--rs-text);
+}
+
+.rs-diagram-tag {
+  font-family: var(--sl-font-mono);
+  font-size: 0.72rem;
+  font-weight: 600;
+  padding: 0.15rem 0.5rem;
+  border-radius: 999px;
+  background: var(--rs-rust-soft);
+  color: var(--rs-rust);
+  border: 1px solid var(--rs-rust);
+}
+
+.rs-diagram-body {
+  padding: 1rem;
+  overflow-x: auto;
+  background: var(--rs-surface);
+}
+
+.rs-diagram-body svg {
+  display: block;
+  width: 100%;
+  min-width: 540px;
+  height: auto;
+  margin: 0 auto;
+  font-family: var(--sl-font, system-ui, -apple-system, sans-serif);
+}
+
+.rs-diagram-caption {
+  padding: 0.65rem 1rem;
+  border-top: 1px solid var(--rs-border);
+  background: var(--rs-canvas);
+  font-size: 0.82rem;
+  color: var(--rs-muted);
+  line-height: 1.45;
+}
+
+/* Keycap Badges */
+.sl-markdown-content kbd {
+  display: inline-block;
+  padding: 0.12rem 0.42rem;
+  font-family: var(--sl-font-mono);
+  font-size: 0.78em;
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--rs-text);
+  background: var(--rs-elevated);
+  border: 1px solid var(--rs-border-strong);
+  border-bottom-width: 2px;
+  border-radius: 0.32rem;
+  vertical-align: baseline;
+}
+
+/* Status Pill Badges */
+.rs-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  padding: 0.14rem 0.52rem;
+  border-radius: 999px;
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.01em;
+  border: 1px solid transparent;
+  white-space: nowrap;
+}
+
+.rs-pill--ok {
+  background: var(--rs-ok-soft);
+  color: var(--rs-ok);
+  border-color: var(--rs-ok);
+}
+
+.rs-pill--rust {
+  background: var(--rs-rust-soft);
+  color: var(--rs-rust);
+  border-color: var(--rs-rust);
+}
+
+.rs-pill--cyan {
+  background: var(--rs-cyan-soft);
+  color: var(--rs-cyan);
+  border-color: var(--rs-cyan);
+}
+
+.rs-pill--warn {
+  background: var(--rs-warn-soft);
+  color: var(--rs-warn);
+  border-color: var(--rs-warn);
+}
+
+.rs-pill--err {
+  background: var(--rs-err-soft);
+  color: var(--rs-err);
+  border-color: var(--rs-err);
+}
+
+.rs-pill--purple {
+  background: var(--rs-purple-soft);
+  color: var(--rs-purple);
+  border-color: var(--rs-purple);
+}
+
+/* Clean Responsive Tables */
+.sl-markdown-content table {
+  display: block;
+  width: 100%;
+  overflow-x: auto;
+  border-collapse: collapse;
+}
+
+.sl-markdown-content th {
+  background: var(--rs-canvas);
+  color: var(--rs-text);
+  font-weight: 600;
+}
+
+.sl-markdown-content th,
+.sl-markdown-content td {
+  border-color: var(--rs-border);
+}
+
+/* Legend helper below interactive blueprint diagrams */
+.rs-legend-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.65rem;
+  padding: 0.85rem 1rem;
+  border-top: 1px solid var(--rs-border);
+  background: var(--rs-canvas);
+}
+
+.rs-legend-item {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.5rem;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  color: var(--rs-muted);
+}
+
+.rs-legend-item strong {
+  color: var(--rs-text);
+}
+
+.rs-legend-num {
+  flex: 0 0 auto;
+  width: 1.35rem;
+  height: 1.35rem;
+  border-radius: 999px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  font-weight: 700;
+  background: var(--rs-rust);
+  color: #ffffff;
+}

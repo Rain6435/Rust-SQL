@@ -1,0 +1,86 @@
+---
+title: Web IPC & HTTP API Reference
+description: HTTP routes, authentication headers, status codes, JSON envelopes, and authorized IPC events for the Rust-SQL Web Server.
+---
+
+When running `Rust-SQL --web`, the embedded `axum` server serves the web frontend alongside JSON authentication and IPC endpoints (`src/web/server.rs`, `src/common/event.rs`).
+
+## HTTP Routes
+
+| Method & Path | Auth Required | Body Limit | Purpose |
+| --- | --- | --- | --- |
+| `GET /` | No | — | Serves the Web UI single-page HTML application |
+| `GET /logo.png`, `/assets/editor.js` | No | — | Serves embedded logo and editor JavaScript bundle |
+| `GET /api/health` | No | — | Returns `{"name": "Rust-SQL", "version": "...", "status": "ok"}` |
+| `POST /api/login` | No (Rate-limited) | `1 MiB` | Authenticates Argon2id credentials; sets `rust_sql_session` cookie & returns `{ user, csrfToken }` |
+| `POST /api/logout` | Cookie + `X-CSRF-Token` | `1 MiB` | Revokes active session |
+| `GET /api/session` | Cookie | — | Returns active user & fresh CSRF state |
+| `POST /api/ipc` | Cookie + `X-CSRF-Token` | `1 MiB` | Dispatches an `IpcRequest` JSON call |
+| `POST /api/ipc/import` | Cookie + `X-CSRF-Token` | `16 MiB` | Accepts `DB_IMPORT_PREVIEW` and `DB_IMPORT_RUN` only |
+
+### Common HTTP Status Codes
+
+- `401 Unauthorized` — Missing, expired, or invalid `rust_sql_session` cookie (or bad login credentials)
+- `403 Forbidden` — Missing/invalid `X-CSRF-Token`, non-admin calling an admin event, or missing `connection_grants` entry
+- `413 Payload Too Large` — Request exceeds `1 MiB` (`/api/ipc`) or `16 MiB` (`/api/ipc/import`)
+- `421 Misdirected Request` — `Host` header not in `web.allowedHosts`
+- `429 Too Many Requests` — Exceeded 5 failed logins in 15 minutes (`Retry-After` header) or session concurrency limit (`8` active requests)
+
+## IPC Request & Response Envelope
+
+```json
+// Request to POST /api/ipc
+{
+  "event": "DB_EXECUTE_PAGED",
+  "args": ["app_db", "SELECT id, email FROM users WHERE active = :active", {"active": true}, {"offset": 0, "pageSize": 100}]
+}
+
+// Response
+{
+  "ok": true,
+  "data": { "results": [...], "page": { "cursor": {...}, "next": {"offset": 100, "pageSize": 100} } }
+}
+```
+
+When an unknown or >180-day SSH bastion key blocks `DB_CONNECT`, `ok` is `false` and `hostKeyChallenge` carries the server-issued challenge object (bound to that session so one user cannot approve a challenge issued to another).
+
+## IPC Event Matrix
+
+### Configuration & Saved Servers
+
+| Event | Role / Auth | Notes |
+| --- | --- | --- |
+| `CONFIG_PATH`, `CONFIG_GET`, `CONFIG_GET_FULL`, `CONFIG_GET_FULL_SYNC` | Authenticated | Masks `servers` via `PublicServer` (`has*` booleans, zero secrets) and omits `web` for non-admins |
+| `SERVERS_GET_ALL` | Authenticated | Returns only connections the user has a grant for (admins see all) |
+| `CONFIG_PREPARE`, `CONFIG_SAVE`, `CONFIG_SAVE_SETTINS` | **Admin only** | Persists settings only; rejects server/key tampering |
+| `SERVERS_ADD`, `SERVERS_UPDATE`, `SERVERS_ADD_OR_UPDATE`, `SERVERS_REMOVE_BY_ID` | **Admin only** | Validates & encrypts secrets server-side; audits changes |
+
+### Connections, Metadata, Queries & Import
+
+| Event | Role / Auth | Arguments & Notes |
+| --- | --- | --- |
+| `DB_GET_CLIENTS_SYNC` | Authenticated | Lists supported adapter descriptors |
+| `DB_CONNECT` | **Grant required** | `(connectionId, database?)` — decrypts credentials server-side; returns `{ mode, banner, statementTimeoutSecs }` |
+| `DB_DISCONNECT_DATABASE`, `DB_DISCONNECT_SERVER` | Authenticated | Closes session database or entire `DatabaseFacade` + tunnels |
+| `DB_GET_CONNECTION_MODE` | **Grant required** | `(database)` — returns Live vs Emulated banner state |
+| `DB_LIST_DATABASES`, `DB_LIST_SCHEMAS`, `DB_LIST_TABLES`, `DB_LIST_VIEWS`, `DB_LIST_ROUTINES` | **Grant required** | `(database, filter?)` |
+| `DB_LIST_TABLE_COLUMNS`, `DB_LIST_TABLE_TRIGGERS`, `DB_LIST_TABLE_INDEXES`, `DB_GET_TABLE_REFERENCES`, `DB_GET_TABLE_KEYS`, `DB_GET_TABLE_COLUMN_NAMES` | **Grant required** | `(database, table, schema?)` |
+| `DB_COMPLETE` | **Grant required** | `(database, text, cursor, explicit)` — returns `{ start, prefix, items }` |
+| `DB_EXECUTE_QUERY` | **Grant required** | `(database, sql, paramsObj?)` — audited without query text |
+| `DB_EXECUTE_PAGED` | **Grant required** | `(database, sql, paramsObj?, cursor?)` — max `10,000` rows/page |
+| `DB_CREATE_CANCELLABLE_QUERY`, `DB_EXECUTE_CANCELLABLE_QUERY`, `DB_CANCEL_CANCELLABLE_QUERY` | **Grant required** | Registered per-session query cancellation |
+| `WEB_GET_READ_ONLY`, `WEB_SET_READ_ONLY` | Authenticated | Enables/queries Read-Only mode for the active Web session |
+| `DB_IMPORT_PREVIEW`, `DB_IMPORT_RUN` | **Grant required** | Also accepted on `/api/ipc/import` (16 MiB cap); blocked in Read-Only mode |
+| `DB_GET_QUERY_SELECT_TOP`, `DB_GET_TABLE_*_SCRIPT`, `DB_GET_VIEW_CREATE_SCRIPT`, `DB_GET_ROUTINE_CREATE_SCRIPT`, `DB_TRUNCATE_ALL_TABLES` | **Grant required** | Script builders & truncate |
+| `DB_SET_SELECT_LIMIT`, `DB_EXPORT_QUERY_RESULT_TO_FILE`, `DB_QUERY_SAVE`, `DB_QUERY_OPEN` | **Admin only** | Touch server filesystem or global limits |
+
+### SSH Host Keys, Users, Grants & Audit Log
+
+| Event | Role / Auth | Notes |
+| --- | --- | --- |
+| `SSH_HOST_KEY_APPROVE` | Authenticated (session challenge) | Approves only a `hostKeyChallenge` issued to that session; audited |
+| `SSH_HOST_KEYS_LIST` | Authenticated | Lists pinned bastion metadata |
+| `SSH_HOST_KEY_DELETE` | **Admin only** | `(host, port)` — deletes pin so a rotated key can be accepted; audited |
+| `USERS_LIST`, `USERS_CREATE`, `USERS_DELETE`, `USERS_SET_ADMIN`, `USERS_SET_PASSWORD`, `USERS_REVOKE_SESSIONS` | **Admin only** | User lifecycle (`rust-sql.db`); password changes revoke sessions |
+| `GRANTS_LIST`, `GRANTS_ADD`, `GRANTS_REMOVE` | **Admin only** | `(userId, connectionId)` grant management |
+| `AUDIT_LIST` | **Admin only** | `(limit?)` — newest audit events up to `1000` |

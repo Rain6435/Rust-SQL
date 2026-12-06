@@ -1,0 +1,64 @@
+---
+title: CLI Flags & Environment Variables
+description: Complete command-line flags, user management subcommands, launch fallback sequence, and environment variable reference.
+---
+
+## Usage Syntax
+
+```text
+Rust-SQL [OPTIONS]
+Rust-SQL users create [--admin] [--username <NAME>] [--password-stdin]
+Rust-SQL users list
+```
+
+## Options Reference
+
+| Flag | Short | Argument | Default | Description |
+| --- | --- | --- | --- | --- |
+| `--gui` | — | — | Auto (`DISPLAY`/`WAYLAND_DISPLAY`) | Launch native `eframe` Desktop GUI |
+| `--tui`, `--term` | — | — | Fallback when headless | Launch `ratatui` Terminal UI |
+| `--web` | — | — | — | Launch multi-user `axum` Web UI server |
+| `--port` | — | `<PORT>` | `8080` | Web UI listening port (overrides `web.port`) |
+| `--bind` | — | `<IP>` | `127.0.0.1` | Web UI bind IP (`0.0.0.0` / non-loopback requires TLS) |
+| `--insecure-http` | — | — | `false` | Development only: serve Web UI over plain HTTP on loopback |
+| `--exec` | `-e` | `<SQL>` | — | Execute SQL in headless batch mode and exit |
+| `--uri` | — | `<CONN_URI>` | — | Target connection URI for `-e`, `--import`, or `--erd` |
+| `--server` | — | `<NAME_OR_ID>` | — | Saved connection name or UUID from `rust-sql.json` |
+| `--format` | — | `<FMT>` | `json` | Batch output format: `json`, `jsonl`, `csv`, `markdown`, `sql` |
+| `--import` | — | `<FILE>` | — | Atomically import `.csv`/`.tsv`/`.json`/`.jsonl` into `--table` |
+| `--table` | — | `<TABLE>` | — | Destination table for `--import` |
+| `--schema` | — | `<SCHEMA>` | — | Optional destination schema for `--import` |
+| `--yes` | — | — | `false` | Confirm large `--import` runs (`>= 10,000` rows) |
+| `--read-only` | — | — | `false` | Enforce Read-Only AST guardrail & DB session backstop (`--tui` & CLI) |
+| `--emulate` | — | — | `false` | Opt in to in-memory emulation when a dialect falls back |
+| `--trust-host-key` | — | `<FP>` | — | Pin an unknown or expired SSH bastion `SHA256:...` fingerprint in batch mode |
+| `--erd` | — | — | `false` | Introspect schema and print a Mermaid `erDiagram` |
+| `--check-update` | — | — | `false` | Check GitHub Releases for a newer binary version |
+| `--update` | — | — | `false` | Download, verify SHA-256, and self-replace binary |
+| `--dev` | — | — | `false` | Enable development mode and console logging |
+| `--version` | `-v` | — | — | Print `Rust-SQL <version>` and exit |
+| `--help` | `-h` | — | — | Print help usage text and exit |
+
+## Automatic Mode Resolution
+
+When none of `users`, `--check-update`, `--update`, `--import`, `-e`, `--erd`, `--tui`, `--web`, or `--gui` is supplied:
+
+1. If `DISPLAY` or `WAYLAND_DISPLAY` is set and non-empty → launches **Desktop GUI**.
+2. Otherwise attempts **Terminal UI**.
+3. If opening the TTY fails → falls back to launching the **Web Server**.
+
+## User Administration Subcommands
+
+- `Rust-SQL users create [--admin] [--username <NAME>] [--password-stdin]` — Creates an Argon2id-hashed Web UI account in `rust-sql.db`. Minimum password length is **12 characters**; prompts without terminal echo unless `--password-stdin` is passed.
+- `Rust-SQL users list` — Prints `id`, `username`, `role` (`admin`/`user`), and `created_at` timestamps.
+
+## Environment Variables
+
+| Variable | Purpose | Precedence / Notes |
+| --- | --- | --- |
+| `RUST_SQL_HOME` | Overrides config & appdb directory | `$RUST_SQL_HOME/rust-sql.json`, `rust-sql.workspace.json`, `rust-sql.db` |
+| `RUST_SQL_MASTER_KEY` | Explicit 256-bit master key (64 hex chars, 32B base64, or 32 raw bytes) | Priority #1 over `RUST_SQL_KEYFILE` and OS keychain |
+| `RUST_SQL_KEYFILE` | Path to `0600` master keyfile (created atomically if absent) | Priority #2 over OS keychain |
+| `SSH_AUTH_SOCK` | Unix domain socket for SSH agent authentication (`useAgent: true`) | Checked before private key or password |
+| `RUST_LOG` | Standard `env_logger` severity filter | Applies when logging via `env_logger` |
+| `DISPLAY` / `WAYLAND_DISPLAY` | Controls automatic Desktop GUI vs TUI launch | Non-empty selects Desktop GUI |

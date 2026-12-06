@@ -1,0 +1,61 @@
+---
+title: Contributing & Release Process
+description: Git hooks, Conventional Commits, Pull Request checks, local Astro Starlight docs preview, and automated multi-platform releases.
+---
+
+import { Steps } from '@astrojs/starlight/components';
+
+Contributions to **Rust-SQL** are governed by the repository's [Code of Conduct](https://github.com/Rain6435/Rust-SQL/blob/main/CODE_OF_CONDUCT.md) and automated quality gates.
+
+## Git Hooks & Coding Standards
+
+Install the repository's hooks before making commits:
+
+```bash
+make install-hooks
+# Equivalent to: git config core.hooksPath .githooks
+```
+
+The hooks enforce:
+
+1. **`.githooks/commit-msg` (Conventional Commits):** Commit headers must match `<type>[optional (scope)]: <description>` (`feat`, `fix`, `docs`, `style`, `refactor`, `perf`, `test`, `build`, `ci`, `chore`, `revert`), e.g. `feat(gui): add SQL formatter shortcut`.
+2. **`.githooks/pre-commit`:** Verifies `cargo fmt --all -- --check`, ensures every modified/added `.rs` file in `src/` and `tests/` has `<= 275` lines and begins with `//!`, and checks for merge conflict markers.
+3. **`.githooks/pre-push`:** Mirrors CI locally (`cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, `cargo test`, and `RUSTDOCFLAGS="-D warnings" cargo doc --no-deps --document-private-items`).
+
+## Authoring Documentation Locally
+
+The documentation site lives in `docs/` and is built with **Astro Starlight**:
+
+```bash
+cd docs
+npm ci        # Install Node dependencies (Node 22+)
+npm run dev   # Start live-reloading preview server
+npm run build # Build production static site + Pagefind search index into docs/dist/
+```
+
+Or run `make docs-dev` / `make docs-build` from the repository root.
+
+## Submitting a Pull Request
+
+<Steps>
+1. Branch from `main`: `git checkout -b feat/my-change` or `fix/issue-summary`.
+2. Add unit or integration tests covering your change, keeping all `.rs` files `<= 275` lines with `//!` module headers and `///` doc comments.
+3. Update `CHANGELOG.md` under `[Unreleased]` and relevant documentation pages in `docs/src/content/docs/` if behavior is user-facing.
+4. Run `make all` and verify CI checks pass on your Pull Request.
+</Steps>
+
+## Release Process
+
+<Steps>
+1. Update the semantic version in `Cargo.toml` and `CHANGELOG.md`.
+2. Commit the release prep:
+   ```bash
+   git commit -am "chore(release): vX.Y.Z"
+   ```
+3. Tag and push to `main`:
+   ```bash
+   git tag -a vX.Y.Z -m "Release vX.Y.Z"
+   git push origin main --tags
+   ```
+4. `.github/workflows/release.yml` automatically builds binaries for Linux (`x86_64` & `aarch64`), macOS (`x86_64` & `aarch64`), and Windows (`x86_64`), generates `SHA256SUMS.txt`, and publishes the GitHub Release (used by `--check-update` and `--update`).
+</Steps>
