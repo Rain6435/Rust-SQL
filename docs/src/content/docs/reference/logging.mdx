@@ -1,0 +1,45 @@
+---
+title: Logging Configuration
+description: Configure console and file logging in rust-sql.json, use RUST_LOG / --dev, and protect sensitive values when sharing diagnostic logs.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Rust-SQL supports configurable console and file logging controlled via `rust-sql.json`, the Desktop GUI **Settings → Security & Logging** panel, or environment flags.
+
+<Aside type="caution" title="Sanitize Logs Before Sharing">
+  Although Rust-SQL automatically scrubs database passwords, SSH secrets, private key material, and agent socket paths from internal error/tunnel formatters via `Redactor`, always review log files and strip any hostnames, user emails, or literal SQL values before attaching them to a public GitHub issue.
+</Aside>
+
+## Configuration in `rust-sql.json`
+
+Add or edit the `"log"` block (`src/common/types/config.rs`):
+
+```json
+{
+  "log": {
+    "console": true,
+    "file": true,
+    "level": "debug",
+    "path": "~/.rust-sql.log"
+  }
+}
+```
+
+### Fields
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `console` | `bool` | `false` | Write log output to console / stderr |
+| `file` | `bool` | `false` | Persist log output to disk at `path` |
+| `level` | `string` | `"error"` | Minimum severity: `"debug"`, `"info"`, `"warn"`, or `"error"` |
+| `path` | `string` | `"~/.rust-sql.log"` | Destination log file path (`~/` expands to your home directory) |
+
+## CLI & Environment Overrides
+
+- **`--dev`:** Activates development mode and console logging on startup.
+- **`RUST_LOG`:** Standard `env_logger` filter syntax (initialized in `src/main.rs`) for granular module-level diagnostics:
+
+```bash
+RUST_LOG=rust_sql=debug,tokio_postgres=info Rust-SQL --gui
+```

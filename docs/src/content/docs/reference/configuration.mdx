@@ -1,0 +1,119 @@
+---
+title: Configuration File Reference
+description: Locations and complete schema for rust-sql.json, BaseConfig, web, log, servers, ssh, ssl, and encrypted sshHostKeys.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Rust-SQL persists user settings, saved connection profiles, web server configuration, and encrypted SSH host-key pins in `rust-sql.json`. Alongside it live `rust-sql.workspace.json` (open tabs, bookmarks, optional persisted history) and `rust-sql.db` (Web UI accounts, sessions, grants, audit log).
+
+## File Location Resolution (`get_config_path`)
+
+1. **`$RUST_SQL_HOME/rust-sql.json`** (when `RUST_SQL_HOME` is set and non-empty)
+2. **`~/.rust-sql.json`** (legacy path, used automatically if that file already exists)
+3. **OS Default Config Directory:**
+   - **macOS:** `~/Library/Application Support/Rust-SQL/rust-sql.json`
+   - **Linux:** `${XDG_CONFIG_HOME:-~/.config}/Rust-SQL/rust-sql.json`
+   - **Windows:** `%APPDATA%\Rust-SQL\rust-sql.json`
+
+## Complete Example `rust-sql.json`
+
+```json
+{
+  "zoomFactor": 1,
+  "limitQueryDefaultSelectTop": 100,
+  "enabledAutoComplete": true,
+  "enabledLiveAutoComplete": true,
+  "enabledDarkTheme": false,
+  "disabledOpenAnimation": false,
+  "csvDelimiter": ",",
+  "connectionsAsList": false,
+  "customFont": "Lato",
+  "emulateUnsupportedDialects": false,
+  "historyStoreBoundValues": false,
+  "persistQueryHistory": false,
+  "resultPageSize": 1000,
+  "web": {
+    "bindAddress": "127.0.0.1",
+    "port": 8080,
+    "tlsCertPath": "/etc/rust-sql/fullchain.pem",
+    "tlsKeyPath": "/etc/rust-sql/privkey.pem",
+    "allowInsecureHttp": false,
+    "allowedHosts": ["127.0.0.1:8080", "localhost:8080"],
+    "sessionTtlHours": 12,
+    "maxConcurrentRequestsPerSession": 8
+  },
+  "log": {
+    "console": false,
+    "file": false,
+    "level": "error",
+    "path": "~/.rust-sql.log"
+  },
+  "servers": [
+    {
+      "id": "651abe80-ed50-44a1-b778-1bdfe97b0bec",
+      "name": "prod-analytics",
+      "client": "postgresql",
+      "host": "db.internal",
+      "port": 5432,
+      "user": "readonly",
+      "database": "company",
+      "schema": "public",
+      "statementTimeoutSecs": 30,
+      "excludeFromHistory": false,
+      "ssl": { "mode": "verify-full" },
+      "filter": {
+        "database": { "only": ["company"] },
+        "schema": { "ignore": ["pg_catalog", "pg_temp_1"] }
+      }
+    }
+  ]
+}
+```
+
+## Top-Level Preferences (`BaseConfig`)
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `zoomFactor` | `number` | `1.0` | GUI scale (`0.4` to `3.0`) |
+| `limitQueryDefaultSelectTop` | `u32` | `100` | Default row limit for **Select Top N** table previews |
+| `enabledAutoComplete` | `bool` | `true` | Enable SQL autocomplete engine across GUI, TUI & Web |
+| `enabledLiveAutoComplete` | `bool` | `true` | Show suggestions automatically while typing |
+| `enabledDarkTheme` | `bool` | `false` | Use **Deep Slate Foundry** dark theme instead of **Drafting Paper** |
+| `disabledOpenAnimation` | `bool` | `false` | Skip startup intro animation |
+| `csvDelimiter` | `string` | `","` | Default delimiter for CSV import/export (use `"\t"` for TSV) |
+| `connectionsAsList` | `bool` | `false` | Render Connections Dashboard as a table list instead of cards |
+| `customFont` | `string` | `"Lato"` | GUI font family preset (`Lato`, `Inter`, `JetBrains Mono`, etc.) |
+| `emulateUnsupportedDialects` | `bool` | `false` | Allow `--emulate` fallback (never affects PG/Redshift/SQLite) |
+| `historyStoreBoundValues` | `bool` | `false` | Opt-in: also store a `-- display only, not executed` copy with parameter values |
+| `persistQueryHistory` | `bool` | `false` | Opt-in: save sanitized query history to `rust-sql.workspace.json` |
+| `resultPageSize` | `u32` | `1000` | Rows fetched per page for single read-only `SELECT` queries |
+
+## Web Server Section (`web`)
+
+| Field | Type | Default | Description |
+| --- | --- | --- | --- |
+| `bindAddress` | `string` | `"127.0.0.1"` | Bind IP (`--bind` overrides). Non-loopback requires TLS |
+| `port` | `u16` | `8080` | Listening port (`--port` overrides) |
+| `tlsCertPath` | `string` | `null` | Path to PEM certificate chain for HTTPS (`rustls`) |
+| `tlsKeyPath` | `string` | `null` | Path to PEM private key for HTTPS |
+| `allowInsecureHttp` | `bool` | `false` | Permit plain HTTP on loopback (`--insecure-http` overrides) |
+| `allowedHosts` | `string[]` | Bind host/port | Allowed `Host` header values (`421` otherwise) |
+| `sessionTtlHours` | `u64` | `12` | Web session cookie expiry in hours |
+| `maxConcurrentRequestsPerSession` | `usize` | `8` | Max parallel `/api/ipc` requests per session |
+
+## Server Profile (`servers[]`)
+
+Each entry supports: `id`, `name`, `client`, `adapter`, `host`, `socketPath`, `port`, `user`, `password` (`{"ciphertext": "v2:..."}`), `applicationName`, `domain` (SQL Server), `database`, `schema`, `statementTimeoutSecs`, `excludeFromHistory`, `filter`, `ssl` (`bool` or `{ mode, ca, cert, key }`), and `ssh` (`{ user, host, port, useAgent, privateKey, privateKeyWithPassphrase, passphrase, password }`).
+
+## Encrypted `sshHostKeys`
+
+```json
+"sshHostKeys": { "ciphertext": "v2:..." }
+```
+
+Stores the trusted SSH bastion pins encrypted as a single `XChaCha20-Poly1305` payload under `Purpose::HOST_KEY_PINS`. Do not edit this field by hand—corrupting or modifying it causes decryption to fail and SSH tunnels to refuse connecting until you delete `sshHostKeys` or remove individual pins in **Settings → Trusted SSH Host Keys**.
+
+<Aside type="note">
+  Web accounts, sessions, grants, and `audit_events` live in `rust-sql.db` (SQLite) next to `rust-sql.json`, never inside the JSON file.
+</Aside>

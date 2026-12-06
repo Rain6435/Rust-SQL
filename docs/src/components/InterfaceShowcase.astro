@@ -1,0 +1,205 @@
+---
+const interfaces = [
+  {
+    id: 'gui',
+    title: 'Native Desktop GUI',
+    cmd: 'Rust-SQL --gui',
+    badge: 'eframe / egui',
+    href: '/Rust-SQL/interfaces/desktop-gui/',
+    bestFor: 'Interactive query design, visual ERD, EXPLAIN trees & inline editing',
+    accent: 'var(--rs-rust)',
+  },
+  {
+    id: 'tui',
+    title: 'Terminal UI (TUI)',
+    cmd: 'Rust-SQL --tui',
+    badge: 'ratatui + crossterm',
+    href: '/Rust-SQL/interfaces/terminal-ui/',
+    bestFor: 'Over SSH, jumpboxes & keyboard-driven workflows without X11/Wayland',
+    accent: 'var(--rs-ok)',
+  },
+  {
+    id: 'web',
+    title: 'Multi-User Web UI',
+    cmd: 'Rust-SQL --web',
+    badge: 'axum + rustls',
+    href: '/Rust-SQL/interfaces/web-ui/',
+    bestFor: 'Shared team access with RBAC grants, Argon2id accounts & audit log',
+    accent: 'var(--rs-cyan)',
+  },
+  {
+    id: 'cli',
+    title: 'Headless CLI & Batch',
+    cmd: 'Rust-SQL -e "..."',
+    badge: 'Zero-UI Automation',
+    href: '/Rust-SQL/interfaces/cli-batch/',
+    bestFor: 'CI/CD pipelines, cron exports, transactional CSV/JSON imports & Mermaid ERD',
+    accent: 'var(--rs-purple)',
+  },
+];
+---
+
+<div class="rs-iface-grid">
+  {interfaces.map((iface) => (
+    <a class="rs-iface-card" href={iface.href} style={`--iface-accent: ${iface.accent}`}>
+      <div class="rs-iface-preview" aria-hidden="true">
+        {iface.id === 'gui' && (
+          <svg viewBox="0 0 240 110" width="100%" height="110">
+            <rect x="4" y="4" width="232" height="102" rx="6" fill="var(--rs-canvas)" stroke="var(--rs-border)" />
+            <rect x="4" y="4" width="232" height="18" rx="6" fill="var(--rs-elevated)" />
+            <circle cx="15" cy="13" r="3" fill="var(--rs-rust)" />
+            <circle cx="25" cy="13" r="3" fill="var(--rs-warn)" />
+            <circle cx="35" cy="13" r="3" fill="var(--rs-ok)" />
+            <rect x="10" y="28" width="54" height="72" rx="4" fill="var(--rs-surface)" stroke="var(--rs-border)" />
+            <rect x="16" y="35" width="38" height="5" rx="2" fill="var(--rs-cyan)" opacity="0.7" />
+            <rect x="16" y="45" width="32" height="4" rx="2" fill="var(--rs-muted)" opacity="0.45" />
+            <rect x="16" y="54" width="36" height="4" rx="2" fill="var(--rs-muted)" opacity="0.45" />
+            <rect x="70" y="28" width="160" height="33" rx="4" fill="var(--rs-surface)" stroke="var(--rs-border)" />
+            <rect x="78" y="36" width="90" height="5" rx="2" fill="var(--rs-rust)" opacity="0.8" />
+            <rect x="78" y="46" width="64" height="4" rx="2" fill="var(--rs-muted)" opacity="0.5" />
+            <rect x="70" y="66" width="160" height="34" rx="4" fill="var(--rs-surface)" stroke="var(--rs-border)" />
+            <line x1="70" y1="77" x2="230" y2="77" stroke="var(--rs-border)" />
+            <rect x="78" y="83" width="42" height="4" rx="2" fill="var(--rs-ok)" opacity="0.65" />
+            <rect x="130" y="83" width="48" height="4" rx="2" fill="var(--rs-muted)" opacity="0.45" />
+          </svg>
+        )}
+        {iface.id === 'tui' && (
+          <svg viewBox="0 0 240 110" width="100%" height="110">
+            <rect x="4" y="4" width="232" height="102" rx="6" fill="var(--rs-canvas)" stroke="var(--rs-border-strong)" />
+            <rect x="10" y="12" width="60" height="86" fill="none" stroke="var(--rs-ok)" stroke-dasharray="3 2" />
+            <rect x="76" y="12" width="154" height="38" fill="none" stroke="var(--rs-border-strong)" />
+            <rect x="76" y="56" width="154" height="42" fill="none" stroke="var(--rs-border-strong)" />
+            <text x="16" y="24" font-size="8" font-family="monospace" fill="var(--rs-ok)">[Tables]</text>
+            <text x="16" y="38" font-size="8" font-family="monospace" fill="var(--rs-text)">&gt; users</text>
+            <text x="16" y="50" font-size="8" font-family="monospace" fill="var(--rs-muted)">  orders</text>
+            <text x="84" y="24" font-size="8" font-family="monospace" fill="var(--rs-muted)">Query (Ctrl+X)</text>
+            <text x="84" y="38" font-size="8" font-family="monospace" fill="var(--rs-rust)">SELECT * FROM users;</text>
+            <text x="84" y="69" font-size="8" font-family="monospace" fill="var(--rs-muted)">id | email | role</text>
+            <text x="84" y="83" font-size="8" font-family="monospace" fill="var(--rs-text)">1  | a@ex  | admin</text>
+          </svg>
+        )}
+        {iface.id === 'web' && (
+          <svg viewBox="0 0 240 110" width="100%" height="110">
+            <rect x="4" y="4" width="232" height="102" rx="6" fill="var(--rs-canvas)" stroke="var(--rs-border)" />
+            <rect x="4" y="4" width="232" height="20" rx="6" fill="var(--rs-elevated)" />
+            <rect x="14" y="9" width="132" height="10" rx="4" fill="var(--rs-surface)" stroke="var(--rs-border)" />
+            <text x="20" y="17" font-size="7" font-family="monospace" fill="var(--rs-ok)">https://sql.corp:8443</text>
+            <rect x="158" y="9" width="68" height="10" rx="4" fill="var(--rs-cyan-soft)" stroke="var(--rs-cyan)" />
+            <text x="192" y="17" font-size="7" text-anchor="middle" font-weight="700" fill="var(--rs-cyan)">TLS + RBAC</text>
+            <rect x="14" y="32" width="100" height="66" rx="4" fill="var(--rs-surface)" stroke="var(--rs-border)" />
+            <text x="22" y="46" font-size="8" font-weight="700" fill="var(--rs-text)">Users &amp; Grants</text>
+            <rect x="22" y="54" width="70" height="6" rx="2" fill="var(--rs-cyan)" opacity="0.6" />
+            <rect x="22" y="66" width="54" height="6" rx="2" fill="var(--rs-ok)" opacity="0.6" />
+            <rect x="22" y="78" width="62" height="6" rx="2" fill="var(--rs-warn)" opacity="0.6" />
+            <rect x="122" y="32" width="104" height="66" rx="4" fill="var(--rs-surface)" stroke="var(--rs-border)" />
+            <text x="130" y="46" font-size="8" font-weight="700" fill="var(--rs-text)">Audit &amp; Read-Only</text>
+            <rect x="130" y="55" width="84" height="12" rx="3" fill="var(--rs-ok-soft)" stroke="var(--rs-ok)" />
+            <text x="172" y="63.5" font-size="7" text-anchor="middle" fill="var(--rs-ok)">Session Isolated</text>
+            <rect x="130" y="74" width="84" height="12" rx="3" fill="var(--rs-rust-soft)" stroke="var(--rs-rust)" />
+            <text x="172" y="82.5" font-size="7" text-anchor="middle" fill="var(--rs-rust)">CSRF + Argon2id</text>
+          </svg>
+        )}
+        {iface.id === 'cli' && (
+          <svg viewBox="0 0 240 110" width="100%" height="110">
+            <rect x="4" y="4" width="232" height="102" rx="6" fill="var(--rs-canvas)" stroke="var(--rs-border)" />
+            <text x="14" y="24" font-size="8" font-family="monospace" fill="var(--rs-purple)">$ Rust-SQL --uri postgres://...</text>
+            <text x="24" y="38" font-size="8" font-family="monospace" fill="var(--rs-text)">-e "SELECT count(*) FROM users"</text>
+            <text x="24" y="52" font-size="8" font-family="monospace" fill="var(--rs-muted)">--read-only --format markdown</text>
+            <line x1="14" y1="62" x2="226" y2="62" stroke="var(--rs-border)" />
+            <text x="14" y="77" font-size="8" font-family="monospace" fill="var(--rs-ok)">| count |</text>
+            <text x="14" y="89" font-size="8" font-family="monospace" fill="var(--rs-ok)">| 48210 |</text>
+          </svg>
+        )}
+      </div>
+
+      <div class="rs-iface-body">
+        <div class="rs-iface-head">
+          <span class="rs-iface-title">{iface.title}</span>
+          <span class="rs-iface-badge">{iface.badge}</span>
+        </div>
+        <code class="rs-iface-cmd">{iface.cmd}</code>
+        <p class="rs-iface-desc">{iface.bestFor}</p>
+      </div>
+    </a>
+  ))}
+</div>
+
+<style>
+  .rs-iface-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1rem;
+    margin: 1.25rem 0 1.5rem;
+  }
+
+  .rs-iface-card {
+    text-decoration: none;
+    background: var(--rs-surface);
+    border: 1px solid var(--rs-border);
+    border-radius: 0.7rem;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
+    transition: border-color 0.15s ease, transform 0.15s ease;
+  }
+
+  .rs-iface-card:hover {
+    border-color: var(--iface-accent);
+    transform: translateY(-2px);
+  }
+
+  .rs-iface-preview {
+    padding: 0.65rem;
+    background: var(--rs-elevated);
+    border-bottom: 1px solid var(--rs-border);
+  }
+
+  .rs-iface-body {
+    padding: 0.85rem 1rem 1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.45rem;
+    flex: 1;
+  }
+
+  .rs-iface-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 0.4rem;
+  }
+
+  .rs-iface-title {
+    font-weight: 700;
+    font-size: 0.96rem;
+    color: var(--rs-text);
+  }
+
+  .rs-iface-badge {
+    font-size: 0.68rem;
+    font-weight: 600;
+    padding: 0.12rem 0.45rem;
+    border-radius: 999px;
+    background: var(--rs-canvas);
+    border: 1px solid var(--rs-border);
+    color: var(--iface-accent);
+    white-space: nowrap;
+  }
+
+  .rs-iface-cmd {
+    align-self: flex-start;
+    font-size: 0.76rem;
+    padding: 0.16rem 0.45rem;
+    border-radius: 0.3rem;
+    background: var(--rs-canvas);
+    border: 1px solid var(--rs-border);
+    color: var(--rs-text);
+  }
+
+  .rs-iface-desc {
+    margin: 0.15rem 0 0;
+    font-size: 0.82rem;
+    line-height: 1.45;
+    color: var(--rs-muted);
+  }
+</style>

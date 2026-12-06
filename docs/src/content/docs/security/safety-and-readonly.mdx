@@ -1,0 +1,63 @@
+---
+title: AST Safety & Read-Only Mode
+description: Dialect-aware sqlparser AST analysis, destructive-query confirmation, fail-closed guarantees, and Read-Only session enforcement across all four interfaces.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import SafetyPipelineDiagram from '../../../components/SafetyPipelineDiagram.astro';
+
+Rust-SQL protects production databases with a two-layer safety architecture (`src/core/safety/`): a **client-side dialect-aware AST analyzer** that fails closed, paired with **database-session read-only locking** when Read-Only mode is enabled.
+
+<SafetyPipelineDiagram />
+
+## Dialect-Aware AST Analysis (`sqlparser`)
+
+Statements are never judged by brittle regexes or string matching. Instead, each statement in a script is split (`split_sql_statements`), stripped of comments, and parsed into an Abstract Syntax Tree using `sqlparser` in the active connection's SQL dialect:
+
+- `PostgreSqlDialect` (`postgresql`)
+- `RedshiftSqlDialect` (`redshift`)
+- `MySqlDialect` (`mysql`, `mariadb`)
+- `MsSqlDialect` (`sqlserver`)
+- `SQLiteDialect` (`sqlite`)
+- `GenericDialect` (`cassandra` / custom)
+
+### Risk Classifications (`RiskLevel`)
+
+| Risk Level | When Assigned | Behavior |
+| --- | --- | --- |
+| **`Safe`** | `SELECT`, `VALUES`, `WITH ... SELECT` (without `INTO` or `FOR UPDATE`), `EXPLAIN` (non-write or non-`ANALYZE`), `SHOW`/`DESCRIBE`, introspection `PRAGMA`s, `BEGIN`/`COMMIT`/`ROLLBACK` (non-`READ WRITE`), or `INSERT`/`UPDATE`/`DELETE` with a top-level `WHERE` | Runs normally (writes blocked only when Read-Only mode is active) |
+| **`Warning`** | Schema alterations (`ALTER TABLE`, `ALTER VIEW`, `ALTER INDEX`, `ALTER SCHEMA`, `DROP VIEW`, `DROP INDEX`, `DROP FUNCTION`/`PROCEDURE`/`TRIGGER`, `MERGE`) | Flags warning; blocked in Read-Only mode |
+| **`Critical`** | `DELETE` or `UPDATE` without a top-level `WHERE`, `DROP TABLE` / `DROP SCHEMA` / `DROP DATABASE`, `TRUNCATE`, any **unparseable statement**, or a Read-Only violation | **Requires explicit user confirmation** in normal mode; **strictly blocked** in Read-Only mode |
+
+### Bypass Immunity (Fail-Closed by Design)
+
+Because decisions examine the AST rather than tokens:
+- `DELETE FROM users -- WHERE id = 1` → **`Critical`** (comments are never part of the AST).
+- `UPDATE users SET flag = (SELECT 1 WHERE 1=1)` → **`Critical`** (nested subquery `WHERE` does not count as a top-level `WHERE` clause).
+- `WITH d AS (DELETE FROM users RETURNING *) SELECT * FROM d` → **Modification** (`collect_query_writes` inspects every CTE body).
+- `SELECT * INTO archive FROM users` or `SELECT * FROM users FOR UPDATE` → **Modification** (blocked in Read-Only mode).
+- Unparseable syntax or unrecognized vendor extensions → **`Critical` & Modification** (analyzer fails closed; never treated as safe).
+
+## Read-Only Mode Across All Four Interfaces
+
+Read-Only mode enforces an allowlist: **only statements positively recognized as `StatementAccess::ReadOnly` can execute**. Every other statement (`INSERT`, `UPDATE`, `DELETE`, `CREATE`, `ALTER`, `DROP`, `MERGE`, `REPLACE`, `CALL`, `COPY`, `GRANT`, `SET`, `USE`, write `PRAGMA`s, `EXPLAIN ANALYZE` of writes, and unknown SQL) is blocked before hitting the wire.
+
+| Interface | How to Enable |
+| --- | --- |
+| **Desktop GUI** | Click the **`Read-Only`** lock toggle in the top header bar |
+| **Terminal UI** | Launch with `Rust-SQL --tui --read-only` |
+| **Web UI** | Toggle Read-Only per session via `WEB_SET_READ_ONLY` (also disables import) |
+| **Headless CLI** | Pass `--read-only` alongside `-e` (also refuses `--import`) |
+
+### Database Session Backstop
+
+The AST analyzer is the first guardrail; Read-Only mode also enforces read-only transactions directly inside the database engine (`set_read_only`) so even side-effecting SQL functions called inside a `SELECT` cannot write:
+
+- **PostgreSQL & Redshift:** `SET SESSION CHARACTERISTICS AS TRANSACTION READ ONLY`
+- **SQLite (file-backed):** Reopens the file using `SQLITE_OPEN_READ_ONLY`
+- **SQLite (`:memory:`) & Emulator:** Executes `PRAGMA query_only = ON`
+- **MySQL & MariaDB:** Executes `SET SESSION TRANSACTION READ ONLY`
+
+<Aside type="caution">
+  If the underlying database rejects the read-only session setting, Rust-SQL aborts and refuses to run queries rather than silently continuing unprotected.
+</Aside>

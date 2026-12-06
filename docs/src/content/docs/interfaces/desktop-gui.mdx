@@ -1,0 +1,77 @@
+---
+title: Desktop GUI
+description: Native cross-platform Desktop GUI powered by eframe / egui with dual themes, multi-session tabs, visual ERD, EXPLAIN trees, and inline editing.
+---
+
+import { Aside, Tabs, TabItem } from '@astrojs/starlight/components';
+import GuiAnatomyDiagram from '../../../components/GuiAnatomyDiagram.astro';
+
+The **Desktop GUI** (`--gui`) is Rust-SQL's flagship interactive workstation client, built on `eframe` and `egui` for native GPU-accelerated rendering across Linux (X11/Wayland), macOS, and Windows.
+
+```bash
+Rust-SQL --gui
+```
+
+*(When `DISPLAY` or `WAYLAND_DISPLAY` is set on Linux, or on macOS/Windows desktop sessions, `Rust-SQL` launches `--gui` automatically.)*
+
+<GuiAnatomyDiagram />
+
+## Visual Identity & Ergonomics
+
+### Dual Theme System (`src/gui/theme.rs`)
+
+Switch between **Deep Slate Foundry** (Dark) and **Drafting Paper** (Light) with one click in the status footer or inside **Settings → Appearance & Layout**:
+
+- **1px hairline outlines** and differentiated corner radii separate the canvas, elevated inputs, cards, and active tabs.
+- **Dialect-coded badges and custom vector engine logos** (`src/gui/icons_engines.rs`) visually identify PostgreSQL, Redshift, SQLite, MySQL, MariaDB, SQL Server, and Cassandra across server cards, dropdowns, sidebar headers, and breadcrumbs.
+- **Cached rendering:** Theme visuals and zoom scaling (`0.4x`–`3.0x`) are cached and only re-applied when changed, while query results are wrapped in `Arc<Vec<QueryRowResult>>` and filtered/sorted via borrowed row references so large grids stay responsive.
+
+### Curated Preset Font Selector
+
+Under **Settings → Appearance & Layout → Font**, pick from ten built-in typography presets:
+
+- Proportional UI fonts: `Lato` (default), `Inter`, `IBM Plex Sans`, `Source Sans 3`, `Roboto`, `System Default`
+- Monospace coding fonts: `JetBrains Mono`, `Fira Code`, `IBM Plex Mono`, `Source Code Pro`
+
+*(Any previously saved custom font family in `rust-sql.json` is preserved.)*
+
+## Non-Blocking Execution Architecture (`GuiAsyncBridge`)
+
+Database I/O never freezes the UI frame loop. Every connect, query execution, metadata fetch, import, and DBA diagnostic runs on a multi-threaded Tokio runtime behind `GuiAsyncBridge` (`src/gui/async_ops.rs`) and streams typed completion events back over MPSC channels, triggering `ctx.request_repaint()` only when work completes.
+
+- **In-flight Query Cancellation:** Clicking **Cancel** triggers driver-level cancellation (`CancelToken` over TLS for PostgreSQL/Redshift, `KILL QUERY` for MySQL/MariaDB, `interrupt_handle` for SQLite, or task cancellation for SQL Server).
+- **Multi-Connection Tabs:** Open tabs bind to independent named sessions (`connect_named`), allowing you to query two different databases or servers side by side without tearing down existing connections.
+
+## Persistent Workspace (`rust-sql.workspace.json`)
+
+When you exit the Desktop GUI (`on_exit`), Rust-SQL automatically saves a workspace snapshot next to `rust-sql.json`:
+
+- **Always persisted:** Saved SQL bookmarks (`SqlBookmark`) and open query tab buffers, titles, database assignments, and active tab index.
+- **Opt-in only:** Execution history is stored **in memory only** by default. Enable **Persist Query History across restarts (opt-in)** (`persistQueryHistory: true`) in Settings to save sanitized history entries across restarts (connections marked `excludeFromHistory` remain excluded).
+
+## Native File Dialogs & Built-In Modals
+
+<Tabs>
+  <TabItem label="Workspace & Editor Modals">
+    - **Server Configuration:** Identity, engine picker, connection URI parser, TLS CA/mTLS cert file pickers (`rfd`), SSH bastion settings, statement timeout, history exclusion, and database/schema filters.
+    - **Settings:** Theme, zoom, preset font, autocomplete toggles, page size, history privacy flags, CSV/TSV delimiter, logging, and SSH Trusted Host Keys manager.
+    - **Bookmarks & History:** Tag, search, insert, and replay saved queries with a read-only indicator showing `-- display only, not executed` copies when enabled.
+    - **Find & Replace Bar:** Inline <kbd>Ctrl</kbd>-<kbd>F</kbd> / <kbd>Ctrl</kbd>-<kbd>H</kbd> search with case-sensitivity (`Aa`), regex (`.*`), match counter badge, and **Replace All**.
+  </TabItem>
+  <TabItem label="Schema, Visual & DBA Modals">
+    - **Interactive Schema ERD:** Pan/zoom canvas with draggable table nodes, `PK`/`FK` column badges, crow's-foot relationship lines, and Mermaid source copy.
+    - **Visual EXPLAIN Plan:** Hierarchical cost/row tree with automatic `SLOW` and `Seq Scan` flagging.
+    - **Visual Table Designer & Schema Diff:** Design `CREATE TABLE` / `ALTER TABLE` scripts visually or compare two schemas to emit idempotent migration SQL.
+    - **DBA Activity & Dump/Restore:** Live sessions, lock contention, table sizes, and `pg_dump` / `pg_restore` / `mysqldump` / `sqlite3` runners.
+  </TabItem>
+  <TabItem label="Safety, Import & Inspection">
+    - **Destructive Query Warning:** Modal confirmation whenever AST safety analysis reports `Critical` statements (`DELETE`/`UPDATE` without top-level `WHERE`, `DROP`, `TRUNCATE`, or unparseable SQL).
+    - **SSH Host Key Challenge:** Interactive SHA-256 fingerprint verification modal for unknown or >180-day expired bastions.
+    - **CSV / JSON Import Preview:** Previews the first 10 rows, lets you remap/skip target columns, and enforces confirmation for ≥ 10,000 rows.
+    - **Side-Panel Cell Inspector & Preview:** Auto-detects JSON, UUIDs, ISO timestamps, and binary hex blobs with formatted previews and one-click copy.
+  </TabItem>
+</Tabs>
+
+<Aside type="tip" title="Keyboard-Driven GUI">
+  See the complete list of Desktop GUI shortcuts—including <kbd>Ctrl</kbd>-<kbd>Enter</kbd> (Run Script/Selection), <kbd>Shift</kbd>-<kbd>Ctrl</kbd>-<kbd>Enter</kbd> (Run Statement at Cursor), and <kbd>Ctrl</kbd>-<kbd>Space</kbd> (Autocomplete)—in [Keyboard Shortcuts](/Rust-SQL/reference/keyboard-shortcuts/).
+</Aside>

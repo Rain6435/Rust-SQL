@@ -1,0 +1,47 @@
+---
+title: Explicit Transactions & DBA Tools
+description: Manual transaction controls (Auto-Commit, BEGIN/COMMIT/ROLLBACK), aborted-transaction recovery, live Server Activity Monitor, and native Dump/Restore.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+Rust-SQL gives database engineers explicit control over transaction lifecycles, live server diagnostics, and native backup/restore utilities.
+
+## Explicit Manual Transactions (`src/gui/modal_tx.rs`)
+
+Every query tab defaults to `Auto-Commit` enabled. Unchecking **Auto-Commit** reveals dedicated **`BEGIN`**, **`COMMIT`**, and **`ROLLBACK`** controls directly in the editor toolbar (automatically hidden when Read-Only mode is active):
+
+- **State Tracking (`update_tx_state_from_sql`):** Tracks whether a tab currently holds an open transaction (`in_transaction`).
+- **PostgreSQL Aborted Transaction Detection (`25P02`):** If an error occurs inside a PostgreSQL transaction and the server enters the aborted state (`SQLSTATE 25P02` / `"transaction is aborted"`), Rust-SQL marks the tab as aborted, disables `COMMIT`, and highlights `ROLLBACK` so you can recover cleanly.
+- **Uncommitted Work Guardrails:** Attempting to close a query tab or disconnect from a server while an explicit transaction is still open triggers a confirmation dialog prompting you to commit, roll back, or cancel.
+
+<Aside type="note" title="SQLite Read-Only Toggle & Transactions">
+  On file-backed SQLite connections, toggling **Read-Only mode** reopens the file handle with `SQLITE_OPEN_READ_ONLY`, which closes any open uncommitted transaction.
+</Aside>
+
+## DBA Server Activity Monitor (`src/core/dba.rs`)
+
+Open **DBA Tools → Server Activity Monitor** in the Desktop GUI to inspect live server health across three tabs:
+
+| Tab | PostgreSQL / Redshift | MySQL / MariaDB | SQL Server | SQLite |
+| --- | --- | --- | --- | --- |
+| **Queries** | `pg_stat_activity` (PID, user, state, wait events, duration, query snippet) | `information_schema.processlist` | `sys.dm_exec_requests` joined with `sys.dm_exec_sessions` | `sqlite_master` summary |
+| **Locks** | `pg_stat_activity` + `pg_locks` + `pg_blocking_pids(pid)` | `information_schema.innodb_trx` | `sys.dm_tran_locks` | `PRAGMA database_list` |
+| **Sizes** | `pg_total_relation_size(c.oid)` + `pg_size_pretty` | Table & index sizes from `information_schema.tables` | `sys.tables` + `sys.allocation_units` | Page size / count metrics |
+
+When supported by the engine (PostgreSQL/Redshift, MySQL/MariaDB), the monitor also exposes targeted query cancellation (`pg_cancel_backend` / `KILL QUERY`) and backend termination (`pg_terminate_backend` / `KILL`) actions.
+
+## Native Dump & Restore (`src/core/dba_dump.rs`)
+
+Open **DBA Tools → Dump & Restore** to invoke native vendor CLI tools installed on your system without leaking credentials on the command line:
+
+| Engine | Dump Tool | Restore Tool | Supported Options |
+| --- | --- | --- | --- |
+| **PostgreSQL / Redshift** | `pg_dump` | `pg_restore` / `psql` | Plain SQL (`.sql`), Custom Archive (`.dump`), Tar (`.tar`), Directory; `--schema-only`, `--data-only`, `--clean --if-exists` |
+| **MySQL / MariaDB** | `mysqldump` | `mysql` | `--no-data` (schema only), `--no-create-info` (data only), `--result-file` |
+| **SQLite** | `sqlite3` | `sqlite3` | `.dump` or `.schema` |
+
+### Credential & Tunnel Safety
+
+- **Environment-only secrets:** Database passwords are passed exclusively via process environment variables (`PGPASSWORD` for PostgreSQL/Redshift, `MYSQL_PWD` for MySQL/MariaDB)—**never** in process arguments visible via `ps`.
+- **SSH Tunnel Aware:** When connected through an active SSH bastion tunnel, `build_dump_command` and `build_restore_command` automatically target `server.local_host` and `server.local_port` so native tools run seamlessly over the forwarded tunnel!

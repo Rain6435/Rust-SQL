@@ -1,0 +1,72 @@
+---
+title: Threat Model
+description: Comprehensive security model detailing protected assets, actors, trust boundaries, web/crypto/tunnel mitigations, audit scope, and known gaps.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+This threat model describes what **Rust-SQL** protects, from whom, how each control works, and where protections intentionally stop. Where code and documentation disagree, the Rust source under `src/` is canonical.
+
+## Protected Assets
+
+| Asset | Storage Location & Protection |
+| --- | --- |
+| **Database & SSH Credentials** (passwords, key passphrases) | `rust-sql.json` encrypted as `v2:` XChaCha20-Poly1305 bound to connection ID + field via AAD |
+| **Master Encryption Key** | OS keychain (`rust-sql` / `master-key:<data dir>`), or explicit opt-in `RUST_SQL_MASTER_KEY` / `0600` `RUST_SQL_KEYFILE` |
+| **SSH Host-Key Pins** | `sshHostKeys` in `rust-sql.json`, encrypted as a single `v2:` blob using a separate HKDF subkey |
+| **Web Accounts, Session Hashes, Grants & Audit Log** | `rust-sql.db` (SQLite) beside `rust-sql.json`; Argon2id password hashes; SHA-256 session token hashes |
+| **Database Row Data** | Remains on target servers; loaded result pages live in process memory only (and AI prompts send schema metadata only) |
+| **Query History** | In-memory for process lifetime by default (`persistQueryHistory` opt-in saves sanitized queries without bound parameter values) |
+
+## Actors & Trust Boundaries
+
+| Actor | Trusted For | Not Trusted For |
+| --- | --- | --- |
+| **OS User running Rust-SQL** | Everything on that machine (`rust-sql.json`, `rust-sql.db`, OS keychain, keyfiles) | N/A — Rust-SQL does not defend against its own OS user |
+| **Web Administrator (`is_admin`)** | Managing accounts, grants, saved connections, settings, host-key pin deletions, and reading `audit_events` | Reading saved plaintext passwords (never returned by any IPC event, admins included) |
+| **Web User** | Querying and importing on granted connections | Any ungranted connection (`403`) or admin IPC action (`403`) |
+| **Unauthenticated Network Peer** | Nothing | Everything (`401` on all routes except `/`, `/logo.png`, `/assets/editor.js`, `/api/health`, `/api/login`) |
+| **Browser ↔ Web Server Network** | Nothing | Confidentiality & integrity; HTTPS (`rustls`) is mandatory off loopback |
+| **Rust-SQL ↔ SSH Bastion Network** | Nothing | Bastion identity; verified against encrypted TOFU SHA-256 pins |
+| **Target Database Server** | Returning result rows & metadata | Executing code in Rust-SQL (server values are never re-parsed as SQL or HTML) |
+
+The primary multi-user trust boundary is the **Web Server HTTP/IPC interface**. The Desktop GUI, Terminal UI, and Headless CLI execute in-process as the local OS user.
+
+## Web Server Threat Mitigations
+
+| Threat | Implemented Control |
+| --- | --- |
+| **Password guessing / brute force** | Argon2id hashes (12-char minimum); 5 failures per username and per source IP in 15 min → `429` + `Retry-After`; constant-time check & indistinguishable `401` responses |
+| **Session theft from disk** | Only the SHA-256 digest of the random 256-bit cookie is stored in `rust-sql.db` |
+| **Session theft over wire or XSS** | `HttpOnly; Secure; SameSite=Strict`; TLS mandatory off loopback; `CSP`, `X-Frame-Options: DENY`, `nosniff`, `no-store` |
+| **Stale / compromised sessions** | Configurable TTL (default 12h); revoked on logout, password reset, user deletion, or `USERS_REVOKE_SESSIONS` |
+| **Cross-site request forgery** | Per-session `X-CSRF-Token` required on all state-changing `POST` requests |
+| **DNS rebinding** | `Host` header allowlist (`web.allowedHosts`, `421` otherwise) |
+| **Cross-user connection access** | `connection_grants` re-checked on every connection/metadata/query/import event (`403` + audited); per-session isolated `DatabaseFacade` |
+| **API credential disclosure** | No IPC event accepts keys or returns plaintext passwords (`has*` flags only; enforced by unit/integration tests) |
+| **Authenticated DoS / memory exhaustion** | `1 MiB` IPC body cap / `16 MiB` import cap (`413`), per-session concurrency semaphore (`8`, `429`), paging max `10,000` rows |
+
+### What the Web Server Does Not Defend Against
+
+- **A malicious administrator:** Admins can point connections anywhere, grant themselves connections, delete host-key pins, and view `audit_events`.
+- **Write privileges granted at the DB level:** Although Web sessions now support Read-Only toggling (`WEB_SET_READ_ONLY`), database roles themselves should enforce least-privilege read/write rights on the DB server.
+- **In-memory rate-limit resets:** Login rate-limit counters reset if the server process restarts, and there is no global cross-IP bucket.
+- **Host compromise:** An attacker who can inspect process memory, TLS private keys, or modify `rust-sql.db` is outside the threat model.
+
+## Keychain, SSH & Bundled SQLite Guarantees
+
+- **Master Key Isolation:** Without `RUST_SQL_MASTER_KEY`, a valid `0600` `RUST_SQL_KEYFILE`, or an unlocked OS Keychain, Rust-SQL refuses to store or decrypt secrets (fail-closed). Note that malware running under the **same OS user** can usually query the unlocked OS keychain or read the `0600` keyfile.
+- **SSH Pin Rollback Limitation:** Because encrypted `sshHostKeys` inside `rust-sql.json` does not maintain an external monotonic counter, an attacker with write access to `rust-sql.json` could roll back the ciphertext blob to an earlier snapshot or delete `sshHostKeys` (forcing a fresh TOFU prompt).
+- **Bundled SQLite 3.54+:** Opening untrusted `.sqlite` files uses the statically bundled `libsqlite3-sys` ≥ 3.54.0 (mitigating `CVE-2026-119375` / `RUSTSEC-2026-0459`), enforced by an automated integration test (`tests/sqlite_version_suite.rs`).
+
+## Audit Log Scope & Limitations
+
+`audit_events` captures logins, failures, rate limits, logouts, user/grant CRUD, session revocations, connection changes, refused authorizations, SSH host-key approvals/deletions, imports, and statement executions (recording timestamp, actor, IP, connection ID, statement kind, row count, and outcome).
+
+- **Deliberately omitted:** Raw SQL query text, parameter values, passwords, session cookies, CSRF tokens, and private keys.
+- **Limitations:** Stored in an unencrypted local SQLite table (`rust-sql.db`) without external tamper-evident signing or automatic log rotation; forward logs externally if immutable compliance retention is required.
+
+## Known Dependency Advisories
+
+As tracked by `deny.toml` and `.github/workflows/security-audit.yml`:
+- `cargo audit` flags informational unmaintained transitive crates in `keyring`'s D-Bus Secret Service stack (`zvariant`, `zvariant_derive`, `zbus_names`) and `chrono` (pulled by `russh-util` for `wasm32` only, not compiled into native Rust-SQL targets).

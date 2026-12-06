@@ -1,0 +1,104 @@
+<figure class="rs-diagram-card">
+  <div class="rs-diagram-header">
+    <span>Multi-User Web Server Security Pipeline</span>
+    <span class="rs-diagram-tag">axum + rustls · --web</span>
+  </div>
+  <div class="rs-diagram-body">
+    <svg viewBox="0 0 940 310" role="img" aria-label="Defense-in-depth HTTP and IPC security pipeline for Rust-SQL Web UI">
+      <defs>
+        <marker id="web-arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M 0 1.5 L 8 5 L 0 8.5 z" fill="var(--rs-cyan)" />
+        </marker>
+      </defs>
+
+      <!-- Row 1: Transport & Perimeter Guards -->
+      <text x="20" y="26" font-size="10.5" font-weight="700" fill="var(--rs-cyan)">1. TRANSPORT &amp; HTTP PERIMETER GUARDS</text>
+
+      <rect x="20" y="38" width="160" height="66" rx="6" fill="var(--rs-canvas)" stroke="var(--rs-cyan)" />
+      <text x="100" y="59" font-size="11" font-weight="700" text-anchor="middle" fill="var(--rs-text)">Browser / Client</text>
+      <text x="100" y="75" font-size="9.5" text-anchor="middle" fill="var(--rs-muted)">HTTPS (rustls)</text>
+      <text x="100" y="90" font-size="9" text-anchor="middle" fill="var(--rs-ok)">Required off loopback</text>
+
+      <line x1="180" y1="71" x2="202" y2="71" stroke="var(--rs-cyan)" stroke-width="1.5" marker-end="url(#web-arrow)" />
+
+      <rect x="206" y="38" width="168" height="66" rx="6" fill="var(--rs-canvas)" stroke="var(--rs-border-strong)" />
+      <text x="290" y="59" font-size="11" font-weight="700" text-anchor="middle" fill="var(--rs-text)">Host Allowlist</text>
+      <text x="290" y="75" font-size="9.5" text-anchor="middle" fill="var(--rs-muted)">web.allowedHosts</text>
+      <text x="290" y="90" font-size="9" text-anchor="middle" fill="var(--rs-err)">Mismatch → HTTP 421</text>
+
+      <line x1="374" y1="71" x2="396" y2="71" stroke="var(--rs-cyan)" stroke-width="1.5" marker-end="url(#web-arrow)" />
+
+      <rect x="400" y="38" width="168" height="66" rx="6" fill="var(--rs-canvas)" stroke="var(--rs-border-strong)" />
+      <text x="484" y="59" font-size="11" font-weight="700" text-anchor="middle" fill="var(--rs-text)">Security Headers</text>
+      <text x="484" y="75" font-size="9.5" text-anchor="middle" fill="var(--rs-muted)">CSP · XFO: DENY · HSTS</text>
+      <text x="484" y="90" font-size="9" text-anchor="middle" fill="var(--rs-muted)">Cache-Control: no-store</text>
+
+      <line x1="568" y1="71" x2="590" y2="71" stroke="var(--rs-cyan)" stroke-width="1.5" marker-end="url(#web-arrow)" />
+
+      <rect x="594" y="38" width="160" height="66" rx="6" fill="var(--rs-canvas)" stroke="var(--rs-border-strong)" />
+      <text x="674" y="59" font-size="11" font-weight="700" text-anchor="middle" fill="var(--rs-text)">Body Size Cap</text>
+      <text x="674" y="75" font-size="9.5" text-anchor="middle" fill="var(--rs-muted)">1 MiB IPC · 16 MiB Import</text>
+      <text x="674" y="90" font-size="9" text-anchor="middle" fill="var(--rs-err)">Exceeded → HTTP 413</text>
+
+      <line x1="754" y1="71" x2="776" y2="71" stroke="var(--rs-cyan)" stroke-width="1.5" marker-end="url(#web-arrow)" />
+
+      <rect x="780" y="38" width="140" height="66" rx="6" fill="var(--rs-canvas)" stroke="var(--rs-warn)" />
+      <text x="850" y="59" font-size="11" font-weight="700" text-anchor="middle" fill="var(--rs-text)">Login Limiter</text>
+      <text x="850" y="75" font-size="9.5" text-anchor="middle" fill="var(--rs-muted)">5 fails / 15m (user+IP)</text>
+      <text x="850" y="90" font-size="9" text-anchor="middle" fill="var(--rs-warn)">Burst → HTTP 429</text>
+
+      <!-- Connector down to Row 2 -->
+      <path d="M 850 104 L 850 130 L 100 130 L 100 156" fill="none" stroke="var(--rs-cyan)" stroke-width="1.5" marker-end="url(#web-arrow)" />
+
+      <!-- Row 2: AuthN, AuthZ & Isolation -->
+      <text x="20" y="148" font-size="10.5" font-weight="700" fill="var(--rs-rust)">2. SESSION, CSRF, RBAC GRANTS &amp; AUDIT</text>
+
+      <rect x="20" y="160" width="176" height="78" rx="6" fill="var(--rs-surface)" stroke="var(--rs-rust)" />
+      <text x="108" y="180" font-size="11" font-weight="700" text-anchor="middle" fill="var(--rs-text)">Session + CSRF Check</text>
+      <text x="108" y="196" font-size="9.5" text-anchor="middle" fill="var(--rs-muted)">SHA-256 Cookie (401)</text>
+      <text x="108" y="211" font-size="9.5" text-anchor="middle" fill="var(--rs-muted)">X-CSRF-Token Header (403)</text>
+      <text x="108" y="226" font-size="9" text-anchor="middle" fill="var(--rs-ok)">Argon2id Auth (12+ chars)</text>
+
+      <line x1="196" y1="199" x2="218" y2="199" stroke="var(--rs-cyan)" stroke-width="1.5" marker-end="url(#web-arrow)" />
+
+      <rect x="222" y="160" width="156" height="78" rx="6" fill="var(--rs-surface)" stroke="var(--rs-border-strong)" />
+      <text x="300" y="180" font-size="11" font-weight="700" text-anchor="middle" fill="var(--rs-text)">Concurrency Cap</text>
+      <text x="300" y="196" font-size="9.5" text-anchor="middle" fill="var(--rs-muted)">Semaphore Permit</text>
+      <text x="300" y="211" font-size="9.5" text-anchor="middle" fill="var(--rs-muted)">Default 8 / session</text>
+      <text x="300" y="226" font-size="9" text-anchor="middle" fill="var(--rs-warn)">Saturated → HTTP 429</text>
+
+      <line x1="378" y1="199" x2="400" y2="199" stroke="var(--rs-cyan)" stroke-width="1.5" marker-end="url(#web-arrow)" />
+
+      <rect x="404" y="160" width="176" height="78" rx="6" fill="var(--rs-surface)" stroke="var(--rs-rust)" />
+      <text x="492" y="180" font-size="11" font-weight="700" text-anchor="middle" fill="var(--rs-text)">Grant &amp; Role Policy</text>
+      <text x="492" y="196" font-size="9.5" text-anchor="middle" fill="var(--rs-muted)">connection_grants table</text>
+      <text x="492" y="211" font-size="9.5" text-anchor="middle" fill="var(--rs-muted)">Admin-only USERS/GRANTS</text>
+      <text x="492" y="226" font-size="9" text-anchor="middle" fill="var(--rs-err)">Denied → 403 + Audited</text>
+
+      <line x1="580" y1="199" x2="602" y2="199" stroke="var(--rs-cyan)" stroke-width="1.5" marker-end="url(#web-arrow)" />
+
+      <rect x="606" y="160" width="164" height="78" rx="6" fill="var(--rs-surface)" stroke="var(--rs-ok)" />
+      <text x="688" y="180" font-size="11" font-weight="700" text-anchor="middle" fill="var(--rs-text)">Isolated Session DB</text>
+      <text x="688" y="196" font-size="9.5" text-anchor="middle" fill="var(--rs-muted)">Per-session DatabaseFacade</text>
+      <text x="688" y="211" font-size="9.5" text-anchor="middle" fill="var(--rs-muted)">Optional WEB_SET_READ_ONLY</text>
+      <text x="688" y="226" font-size="9" text-anchor="middle" fill="var(--rs-ok)">Server-side Key Decrypt</text>
+
+      <line x1="770" y1="199" x2="792" y2="199" stroke="var(--rs-cyan)" stroke-width="1.5" marker-end="url(#web-arrow)" />
+
+      <rect x="796" y="160" width="124" height="78" rx="6" fill="var(--rs-elevated)" stroke="var(--rs-border-strong)" />
+      <text x="858" y="182" font-size="11" font-weight="700" text-anchor="middle" fill="var(--rs-text)">audit_events</text>
+      <text x="858" y="198" font-size="9.5" text-anchor="middle" fill="var(--rs-muted)">rust-sql.db</text>
+      <text x="858" y="213" font-size="9" text-anchor="middle" fill="var(--rs-muted)">Type &amp; row count</text>
+      <text x="858" y="226" font-size="9" text-anchor="middle" fill="var(--rs-ok)">No SQL / secrets</text>
+
+      <!-- Bottom Zero-Trust Banner -->
+      <rect x="20" y="254" width="900" height="40" rx="6" fill="var(--rs-canvas)" stroke="var(--rs-border)" />
+      <text x="470" y="278" font-size="10.5" font-weight="600" text-anchor="middle" fill="var(--rs-text)">
+        Zero Credential Exposure: Master keys &amp; decrypted DB/SSH secrets never leave the server; IPC returns only hasPassword flags.
+      </text>
+    </svg>
+  </div>
+  <figcaption class="rs-diagram-caption">
+    Every HTTP request passes host validation, security headers, size limits, session/CSRF verification, per-session concurrency limits, and per-connection grant checks before reaching an isolated <code>DatabaseFacade</code>.
+  </figcaption>
+</figure>

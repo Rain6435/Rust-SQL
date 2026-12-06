@@ -1,0 +1,55 @@
+---
+title: Terminal UI (TUI)
+description: Keyboard-first Terminal UI built with ratatui and crossterm for remote SSH sessions, headless workstations, and jumpboxes.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import TuiLayoutDiagram from '../../../components/TuiLayoutDiagram.astro';
+
+The **Terminal UI** (`--tui` or `--term`) brings Rust-SQL's core connection manager, AST safety analyzer, typed parameter binding, live autocomplete, result paging, and transactional import directly to your terminal via `ratatui` and `crossterm`.
+
+```bash
+# Standard TUI launch
+Rust-SQL --tui
+
+# Enforce Read-Only AST + Database Session lock
+Rust-SQL --tui --read-only
+```
+
+*(Rust-SQL also launches the TUI automatically when started without flags in a non-graphical terminal where `DISPLAY` / `WAYLAND_DISPLAY` are unset.)*
+
+<TuiLayoutDiagram />
+
+## Navigation Routes
+
+The TUI moves cleanly across five routes (`src/tui/`):
+
+1. **Server List (`TuiRoute::ServerList`):** Browse saved server profiles, add (<kbd>a</kbd>), edit (<kbd>e</kbd>), delete (<kbd>d</kbd> / <kbd>Delete</kbd>), or connect (<kbd>Enter</kbd>).
+2. **Server Form (`TuiRoute::ServerSave`):** Tabbed 7-field form (`Name`, `Client`, `Host`, `Port`, `User`, `Password`, `Database`) with <kbd>Tab</kbd>/<kbd>↑</kbd>/<kbd>↓</kbd> navigation and <kbd>Enter</kbd> to save encrypted via the active `KeyProvider`.
+3. **Host Key Prompt Overlay:** When connecting through an SSH bastion whose SHA-256 fingerprint is unknown or past its 180-day confirmation window, a modal overlay prompts you to verify and approve (<kbd>y</kbd>) or reject (<kbd>n</kbd>/<kbd>Esc</kbd>).
+4. **Database Switcher (`TuiRoute::DatabaseList`):** Press <kbd>c</kbd> from `TableList` to list and switch databases on the connected server.
+5. **Connected Workspace (`TuiRoute::Database`):** Four-pane SQL workbench described below.
+
+## Connected Workspace & Focus Cycle
+
+Press <kbd>Tab</kbd> or <kbd>Ctrl</kbd>-<kbd>E</kbd> at any time to cycle focus clockwise through the workspace panes:
+
+| Focus Pane | Purpose | Key Actions |
+| --- | --- | --- |
+| **`TableList`** | Browse tables in the current database | <kbd>↑</kbd>/<kbd>k</kbd> and <kbd>↓</kbd>/<kbd>j</kbd> select; <kbd>Enter</kbd> previews top 1,000 rows; <kbd>i</kbd> opens CSV/JSON Import; <kbd>c</kbd> switches DB; <kbd>s</kbd> disconnects to Server List |
+| **`QueryArea`** | Write SQL queries with live autocomplete | Type SQL; <kbd>Ctrl</kbd>-<kbd>Space</kbd> triggers autocomplete (<kbd>↑</kbd>/<kbd>↓</kbd> select, <kbd>Tab</kbd> insert); <kbd>Ctrl</kbd>-<kbd>X</kbd> or <kbd>F5</kbd> executes; <kbd>Ctrl</kbd>-<kbd>U</kbd> / <kbd>Ctrl</kbd>-<kbd>C</kbd> clears buffer |
+| **`Params`** | Appears automatically when `:name`, `@name`, or `$1` placeholders exist | <kbd>↑</kbd>/<kbd>↓</kbd> selects parameter; <kbd>Ctrl</kbd>-<kbd>T</kbd> cycles type (`Text` → `Number` → `Boolean` → `NULL`) |
+| **`QueryResults`** | Inspect returned result rows & execution status | <kbd>m</kbd> loads the next result page (`resultPageSize`); <kbd>Esc</kbd> returns to `TableList`; <kbd>q</kbd> quits |
+
+## CSV / JSON Import in the TUI
+
+Pressing <kbd>i</kbd> on a selected table opens the built-in Import modal (`src/tui/import.rs`):
+
+1. Enter the local file path (`.csv`, `.tsv`, `.json`, or `.jsonl`) and press <kbd>Enter</kbd> to parse and preview.
+2. Adjust column-to-column mappings with <kbd>←</kbd> / <kbd>→</kbd> (unmatched columns are skipped).
+3. If the dataset has `>= 10,000` rows, press <kbd>y</kbd> to confirm the large-import safety prompt.
+4. Press <kbd>Enter</kbd> to run the single-transaction prepared import.
+
+<Aside type="note" title="Read-Only & Emulation Indicators">
+  When `--read-only` is active, the TUI locks both the AST analyzer and the database session (`import` is also refused). When connected via `--emulate`, the results title and bottom status bar display **`EMULATED — results are not from your server.`**
+</Aside>

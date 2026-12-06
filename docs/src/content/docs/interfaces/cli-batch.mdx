@@ -1,0 +1,101 @@
+---
+title: Headless CLI & Batch Automation
+description: Execute SQL queries, export results, import CSV/JSON transactionally, manage web users, and generate Mermaid ERDs from CI/CD or the shell.
+---
+
+import { Tabs, TabItem, Aside } from '@astrojs/starlight/components';
+
+Rust-SQL's headless CLI mode executes queries, imports data, generates schema diagrams, manages web accounts, and performs verified self-updates without opening a GUI or terminal workspace.
+
+## Target Resolution (`--uri` vs `--server` vs Default)
+
+When running `-e / --exec`, `--erd`, or `--import`, Rust-SQL resolves the target database in this order (`src/cli_batch.rs`):
+
+1. **`--uri <CONN_URI>`** — Parses a connection URI (`postgres://...`, `mysql://...`, `mariadb://...`, `mssql://...`, `redshift://...`, `cassandra://...`, `file:///path/to/db.sqlite`).
+2. **`--server <NAME_OR_ID>`** — Looks up a saved profile by display name or UUID in `rust-sql.json` and decrypts its credentials using the active `KeyProvider`.
+3. **Default fallback** — If neither `--uri` nor `--server` is provided, creates an ephemeral `:memory:` SQLite database.
+
+## Common Headless Workflows
+
+<Tabs>
+  <TabItem label="Execute Queries (-e)">
+    Execute single or multi-statement SQL scripts and serialize rows to `json` (default), `jsonl`, `csv`, `markdown`, or `sql` (`INSERT INTO` statements):
+
+    ```bash
+    # Query a live PostgreSQL database in Read-Only mode, output as JSON Lines
+    Rust-SQL --uri "postgres://readonly:secret@db.internal:5432/analytics" \
+      --read-only \
+      -e "SELECT user_id, plan, created_at FROM accounts ORDER BY id DESC LIMIT 25;" \
+      --format jsonl
+
+    # Query a saved profile by name and export Markdown
+    Rust-SQL --server "Production Read Replica" \
+      --read-only \
+      -e "SELECT count(*) AS active_users FROM users WHERE active = true;" \
+      --format markdown
+    ```
+  </TabItem>
+
+  <TabItem label="Import Data (--import)">
+    Import `.csv`, `.tsv`, `.json` (array of objects), or `.jsonl` (newline-delimited objects) into an existing table inside **one atomic database transaction**:
+
+    ```bash
+    # Preview first 5 rows, map columns case-insensitively by name, and insert
+    Rust-SQL --uri "postgres://app:secret@localhost:5432/app" \
+      --import ./seed/customers.csv \
+      --table customers \
+      --schema public
+
+    # Large imports (10,000+ rows) require explicit --yes confirmation
+    Rust-SQL --server "Warehouse" \
+      --import ./events.jsonl \
+      --table events \
+      --yes
+    ```
+
+    - Empty CSV fields become SQL `NULL`; JSON/JSONL preserves numbers, booleans, strings, and nulls.
+    - Unmatched source columns are skipped and listed on `stderr`.
+    - Every row binds through prepared statements; if any row fails, the entire transaction rolls back and prints the failing row index.
+    - `--import` refuses to run when `--read-only` is set.
+  </TabItem>
+
+  <TabItem label="Schema ERD (--erd)">
+    Introspect tables, columns, primary keys, and foreign keys and print a Mermaid `erDiagram` to `stdout`:
+
+    ```bash
+    Rust-SQL --uri "postgres://user:pass@localhost:5432/app" --erd > docs/schema.mmd
+    ```
+  </TabItem>
+
+  <TabItem label="SSH Bastion Automation">
+    When connecting via a saved `--server` profile that uses an SSH bastion in CI or batch scripts, unknown or expiring host keys fail closed and print the bastion's `SHA256:...` fingerprint. Re-run with `--trust-host-key` once your administrator confirms the fingerprint:
+
+    ```bash
+    Rust-SQL --server "Private Prod PG" \
+      --trust-host-key "SHA256:47DEQpj8HBSa+/TImW+5JCeuQeRkm5NMpJWZG3hSuFU" \
+      --read-only \
+      -e "SELECT version();"
+    ```
+
+    <Aside type="caution">
+      `--trust-host-key` only trusts an **unknown** or **expired (>180 days)** key when its fingerprint matches exactly. If the bastion's fingerprint has *changed* from an existing pin, Rust-SQL refuses to connect until the old pin is explicitly deleted.
+    </Aside>
+  </TabItem>
+</Tabs>
+
+## User & Self-Update Commands
+
+```bash
+# Create Web UI accounts (reads password securely without echo, or via --password-stdin)
+Rust-SQL users create --admin --username admin
+printf '%s\n' "$INITIAL_ADMIN_PASS" | Rust-SQL users create --admin --username ci-admin --password-stdin
+Rust-SQL users list
+
+# Check or apply verified self-updates from GitHub Releases
+Rust-SQL --check-update
+Rust-SQL --update
+```
+
+<Aside type="note" title="Emulation Warning on stderr">
+  If you opt in with `--emulate` for a connection that hits the in-memory emulator, Rust-SQL prints `EMULATED — results are not from your server.` to `stderr` before writing machine-readable output to `stdout`, keeping JSON/CSV pipes uncorrupted while alerting human operators.
+</Aside>

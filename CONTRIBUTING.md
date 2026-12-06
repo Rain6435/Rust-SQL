@@ -16,26 +16,27 @@ This project and everyone participating in it is governed by our [Code of Conduc
 
 - **`src/common/`**: Shared data types (`Server`, `Config`, `QueryRowResult`, `AdapterInfo`), IPC event constants (`event.rs`), and string/version utilities (`utils.rs`).
 - **`src/core/`**: Core business logic:
-  - `crypto.rs`: AES-256-CBC password encryption/decryption for `rust-sql.json`.
-  - `config.rs` & `servers.rs` & `validators.rs`: Configuration file lifecycle, server CRUD, and validation.
-  - `sql_identifier.rs` & `sql_formatter.rs`: Multi-statement SQL parser/classifier and dialect-aware query formatter.
-  - `safety.rs`: Read-only guardrail and destructive query analyzer (`DELETE`/`UPDATE` without `WHERE`, `DROP`, `TRUNCATE`).
-  - `params.rs`: Named (`:param`, `@param`) and positional (`$1`) query parameter extraction and safe literal binding.
-  - `bookmarks.rs`: SQL bookmark library and searchable execution history log.
-  - `result_ops.rs`: Client-side result row filtering, multi-column sorting, column summary statistics profiler, and Mermaid ER diagram generator.
-  - `export.rs`: Multi-format result exporter (`CSV`, `JSON`, `JSONL`, `MARKDOWN`, `SQL INSERT`).
-  - `tunnel.rs`: SSH local port-forwarding tunnel.
-- **`src/adapters/`**: Database adapters (`sqlite.rs`, `dialect_adapters.rs`, `facade.rs`) supporting PostgreSQL, Redshift, MySQL, MariaDB, Microsoft SQL Server, SQLite, and Apache Cassandra.
+  - `crypto.rs` & `keys/`: XChaCha20-Poly1305 (`v2:`) credential encryption with HKDF-SHA256 subkeys derived from an OS Keychain (or opt-in `RUST_SQL_MASTER_KEY` / `0600` `RUST_SQL_KEYFILE`) master key.
+  - `config/` & `servers/` & `validators/`: Configuration file lifecycle, server CRUD, and validation.
+  - `sql_identifier/` & `sql_formatter/`: Multi-statement SQL parser/classifier and dialect-aware query formatter.
+  - `safety/`: AST-based Read-Only guardrail and destructive query analyzer (`DELETE`/`UPDATE` without top-level `WHERE`, `DROP`, `TRUNCATE`, fail-closed unparseable SQL).
+  - `params/`: Named (`:param`, `@param`) and positional (`$1`) query parameter extraction and prepared-statement binding.
+  - `bookmarks.rs`, `history.rs`, `workspace.rs`: SQL bookmark library, privacy-preserving execution history, and persistent workspace snapshots.
+  - `result_ops/`, `table_browse.rs`, `grid_edit.rs`: Filtering, sorting, column profiler, Mermaid ERD, keyset table browse, and inline staged grid editing.
+  - `export/` & `import/`: Multi-format result exporter (`CSV`, `JSON`, `JSONL`, `MARKDOWN`, `SQL INSERT`) and atomic CSV/JSON importer.
+  - `tunnel/`: `russh` SSH `direct-tcpip` bastion tunneling with encrypted TOFU host-key pins.
+- **`src/adapters/`**: Database adapters (`sqlite/`, `dialect_adapters/`, `facade/`) providing live async drivers for PostgreSQL, Redshift, SQLite, MySQL, MariaDB, Microsoft SQL Server, and Apache Cassandra (plus opt-in `--emulate`).
 - **`src/state/`**: State machine (`AppStore`) managing all 14 application slices.
 - **`src/gui/`**: Native Desktop GUI (`eframe` / `egui`).
 - **`src/tui/`**: Terminal UI (`ratatui` + `crossterm`).
-- **`src/web/`**: Web UI and IPC server (`axum`).
+- **`src/web/`**: Multi-user Web UI and IPC server (`axum` + `rustls`).
 
 ---
 
 ## Prerequisites
 
 - **Rust**: Stable toolchain (`1.89+`, recommended via [rustup](https://rustup.rs/)).
+- **Node.js**: `22+` (only needed when working on the Astro Starlight documentation site in `docs/`).
 - **System Libraries (Linux)**:
   ```bash
   sudo apt-get update && sudo apt-get install -y \
@@ -68,14 +69,20 @@ This project and everyone participating in it is governed by our [Code of Conduc
    # Terminal UI
    cargo run -- --tui
 
-   # Web UI & IPC Server
-   cargo run -- --web --port 8080
+   # Web UI & IPC Server (loopback dev HTTP)
+   cargo run -- users create --admin --username admin
+   cargo run -- --web --insecure-http --port 8080
 
    # Headless CLI Batch Execution
    cargo run -- -e "SELECT sqlite_version();" --format markdown
    ```
 
-4. **Formatting, Linting & Git Hooks**:
+4. **Preview Documentation Locally (`docs/`)**:
+   ```bash
+   cd docs && npm ci && npm run dev
+   ```
+
+5. **Formatting, Linting & Git Hooks**:
    Install the repository's commit and pre-push hooks so formatting, modularization (`<= 275` lines/file), Conventional Commits, Clippy, tests, and Rustdoc checks run automatically:
    ```bash
    make install-hooks
@@ -93,6 +100,6 @@ This project and everyone participating in it is governed by our [Code of Conduc
 ## Submitting a Pull Request
 
 1. Create a descriptive feature branch (`git checkout -b feat/my-feature` or `fix/issue-description`).
-2. Write unit or integration tests in `src/` or `tests/integration_suite.rs` covering your changes.
-3. Update `CHANGELOG.md` under the `[Unreleased]` section if the change is user-facing.
+2. Write unit or integration tests in `src/` or `tests/` covering your changes.
+3. Update `CHANGELOG.md` under the `[Unreleased]` section and `docs/src/content/docs/` if the change is user-facing.
 4. Open a Pull Request and complete the PR checklist.

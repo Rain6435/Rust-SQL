@@ -1,4 +1,4 @@
-.PHONY: all build release test fmt fmt-check clippy doc install-hooks run-gui run-tui run-web clean
+.PHONY: all build release test fmt fmt-check clippy doc docs-dev docs-build install-hooks run-gui run-tui run-web clean
 
 all: fmt-check clippy test build
 
@@ -22,6 +22,12 @@ clippy:
 
 doc:
 	cargo doc --no-deps --open
+
+docs-dev:
+	cd docs && npm run dev
+
+docs-build:
+	cd docs && npm run build
 
 install-hooks:
 	git config core.hooksPath .githooks

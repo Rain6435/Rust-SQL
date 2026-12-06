@@ -1,0 +1,64 @@
+---
+title: Visual Schema, ERD & EXPLAIN
+description: Schema-grouped catalog explorer, live DDL reconstruction, interactive pan/zoom ERD canvas, visual EXPLAIN cost trees, Visual Table Designer, and Schema Diff migrations.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import ExplainAndErdDiagram from '../../../components/ExplainAndErdDiagram.astro';
+
+Rust-SQL includes a complete suite of visual schema modeling, execution plan analysis, and migration tools built right into the workspace.
+
+## Schema-Grouped Object Catalog Tree
+
+Rather than dumping flat object lists, the Desktop GUI sidebar groups objects under each schema (`src/core/catalog.rs`, `src/gui/sidebar_schemas.rs`):
+
+- **Schema Nodes:** Tables, Views, Functions/Procedures (Routines), **Materialized Views** (`relkind = 'm'`), **Sequences** (`relkind = 'S'`), **Enums & Custom Types** (`pg_type`), and **Table Partitions** (`pg_inherits`).
+- **Database/Cluster Nodes:** **Installed Extensions** (`pg_extension`) and **Database Roles** (`pg_roles`).
+- **System Schema Toggle:** Built-in system namespaces (`pg_catalog`, `information_schema`, `pg_toast`, `mysql`, `performance_schema`, `sys`, `pg_temp_*`) are hidden by default and can be toggled on with a single click.
+
+## Live DDL Reconstruction (`src/adapters/dialect_adapters/live_ddl.rs`)
+
+Right-clicking a table, view, or routine lets you reconstruct live DDL directly from the server's system catalogs:
+
+- **PostgreSQL:** Combines column definitions, `DEFAULT` expressions, `NOT NULL` flags, constraints (`PRIMARY KEY`, `FOREIGN KEY`, `UNIQUE`, `CHECK` via `pg_get_constraintdef`), standalone `CREATE INDEX` statements (`pg_indexes`), and triggers (`pg_get_triggerdef`), plus `CREATE OR REPLACE VIEW` (`pg_get_viewdef`) and routine definitions (`pg_get_functiondef`).
+- **MySQL / MariaDB:** Uses live `SHOW CREATE TABLE`, `SHOW CREATE VIEW`, and routine definitions.
+- **SQL Server:** Reconstructs object DDL from `sys.columns`, `sys.types`, `sys.key_constraints`, `sys.foreign_keys`, and `sys.sql_modules`.
+
+## Interactive ERD Canvas & Visual EXPLAIN Plans
+
+<ExplainAndErdDiagram />
+
+### Interactive Schema ERD (`src/gui/erd_canvas.rs`)
+
+Click **Schema ERD** (`🗺`) to inspect all tables, columns, primary keys (`PK`), and foreign keys (`FK`):
+
+- **Pan & Zoom:** Zoom cleanly between `0.4x` and `2.5x`, drag the canvas background to pan, and drag individual table cards to organize complex schemas (`Reset View` restores layout).
+- **Crow's-Foot Relationships:** Draws directional FK connector lines labeled with the referencing column name.
+- **Mermaid Source Toggle:** Switch to raw Mermaid `erDiagram` text anytime to copy into documentation or generate via `Rust-SQL --erd` on the CLI.
+
+### Visual EXPLAIN Plan Tree (`src/core/explain_plan.rs`)
+
+Run **EXPLAIN** from the query toolbar to inspect query planner behavior visually:
+
+- **PostgreSQL / Redshift:** Executes `EXPLAIN (FORMAT JSON)` and parses `Startup Cost`, `Total Cost`, `% of root cost`, `Plan Rows`, `Actual Rows`, `Actual Total Time (ms)`, and filter/join predicates (`Filter`, `Index Cond`, `Hash Cond`).
+- **SQLite:** Executes `EXPLAIN QUERY PLAN` and builds the hierarchical `id` / `parent` / `detail` operator tree.
+- **Slow-Node Detection:** Automatically flags any operator with `cost_pct >= 35%`, full sequential scans (`Seq Scan` / `SCAN`), or `actual_time_ms >= 50 ms` with a prominent **`SLOW`** alert badge.
+
+## Visual Table Designer (`src/core/schema_designer.rs`)
+
+Open the **Table Designer** from the sidebar to create or evolve tables without memorizing dialect-specific DDL syntax:
+
+- Define schema, table name, and ordered columns (`name`, SQL `data_type`, `nullable`, `primary_key`, `unique`, `default_expr`, and `fk_target`).
+- Attach secondary single- or multi-column indexes (`UNIQUE` or standard).
+- Generates dialect-quoted `CREATE TABLE ...` + `CREATE INDEX ...` scripts (or `ALTER TABLE` scripts when editing an existing table), ready to copy or execute inside the editor—respecting Read-Only mode.
+
+## Schema Diff & Migration Generator (`src/core/schema_diff.rs`)
+
+Open **Schema Diff** to compare a **Source (Desired)** database schema snapshot against a **Target (Current)** database snapshot:
+
+- Detects **Create Table**, **Drop Table**, **Add Column**, **Drop Column**, and **Alter Column Type** differences (`diff_schemas`).
+- Emits an **idempotent SQL migration script** (`generate_migration_sql`) using dialect-appropriate identifier quoting and `ALTER TABLE` syntax (including PostgreSQL `TYPE ...` vs MySQL `MODIFY COLUMN`) so you can review every DDL change before applying it.
+
+<Aside type="caution">
+  Both Visual Table Designer and Schema Diff generate reviewable SQL and disable direct execution automatically whenever **Read-Only mode** is enabled.
+</Aside>

@@ -1,0 +1,70 @@
+---
+title: Encryption & OS Keychain
+description: XChaCha20-Poly1305 v2 envelope format, HKDF-SHA256 subkey separation, OS keychain storage, and headless Linux/Docker keyfile opt-ins.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+import CryptoArchitectureDiagram from '../../../components/CryptoArchitectureDiagram.astro';
+
+Rust-SQL encrypts all saved database passwords, SSH bastion passwords, SSH private key passphrases, and SSH trusted host-key pins at rest inside `rust-sql.json` using **XChaCha20-Poly1305** authenticated encryption (`src/core/crypto.rs`, `src/core/keys/`).
+
+<CryptoArchitectureDiagram />
+
+## Cryptographic Design (`v2:` Format)
+
+Every encrypted field is stored on disk as `{"ciphertext": "v2:<base64>"}` (`nonce || ciphertext || Poly1305 tag`):
+
+1. **Master Key (`MasterKey`):** A 256-bit cryptographically random key wrapped in `Zeroizing<[u8; 32]>` so key bytes are scrubbed from RAM on drop and never appear in `Debug` output.
+2. **Domain-Separated Subkeys (HKDF-SHA256):** The master key is never passed directly to the AEAD cipher. `HKDF-SHA256` expands purpose-specific 256-bit subkeys:
+   - `Purpose::CREDENTIALS` (`info = "rust-sql/v2/connection-credentials"`) for saved connection passwords and SSH passphrases.
+   - `Purpose::HOST_KEY_PINS` (`info = "rust-sql/v2/ssh-host-key-pins"`) for the encrypted trusted SSH host-key pin list.
+3. **Unique 24-Byte Random Nonces:** XChaCha20-Poly1305 uses a fresh 192-bit CSPRNG nonce per encryption call, eliminating nonce-reuse risks across updates.
+4. **Record-Bound Associated Data (AAD):** Every ciphertext authenticates `aad_domain || len(record_id) || record_id || len(field) || field`. Copying an encrypted password block from one connection JSON object to another (or onto a different field) fails Poly1305 authentication.
+5. **No Legacy Fallback:** Plaintext or legacy `v1` formats are rejected. There is no built-in default master key compiled into the binary.
+
+## Key Provider Precedence
+
+At startup, `system_key_provider()` (`src/core/keys/mod.rs`) resolves the active `KeyProvider` strictly in this order:
+
+1. **`RUST_SQL_MASTER_KEY`** (if set and non-empty)
+2. **`RUST_SQL_KEYFILE`** (if set and non-empty)
+3. **`OsKeychainProvider`** (default fail-closed OS keychain store)
+
+## Default: OS Keychain (`OsKeychainProvider`)
+
+On first use, Rust-SQL generates a random 256-bit master key and stores it under service `rust-sql` (account `master-key:<data dir>`):
+
+| Platform | Keychain Backend | Status |
+| --- | --- | --- |
+| **macOS** | macOS Keychain | Supported |
+| **Windows** | Windows Credential Manager | Supported |
+| **Linux (Desktop)** | D-Bus Secret Service (GNOME Keyring, KWallet, KeePassXC) | Supported |
+| **Headless Linux / Containers** | No D-Bus Secret Service running | Fails closed unless opted into `RUST_SQL_MASTER_KEY` or `RUST_SQL_KEYFILE` below |
+
+If the keychain is locked, denied, or unreachable (and neither headless opt-in is set), Rust-SQL refuses to store or decrypt credentials, and `Rust-SQL --web` refuses to start.
+
+## Headless Linux, Jumpboxes & Docker Opt-Ins
+
+For headless Linux servers, SSH jumpboxes, and Docker/Kubernetes deployments without a running D-Bus Secret Service (`src/core/keys/env_keyfile.rs`), operators can explicitly opt into one of two alternatives:
+
+### Option 1: Environment Variable (`RUST_SQL_MASTER_KEY`)
+
+Provide a 256-bit master key encoded as **64 hexadecimal characters** or **32-byte standard Base64** (raw 32-byte values are also accepted by `decode_master_key_bytes`):
+
+```bash
+export RUST_SQL_MASTER_KEY="$(openssl rand -hex 32)"
+Rust-SQL --web --bind 127.0.0.1 --port 8080 --insecure-http
+```
+
+### Option 2: `0600` Keyfile (`RUST_SQL_KEYFILE`)
+
+Point Rust-SQL to a dedicated keyfile path. If the file does not exist yet, Rust-SQL **creates it atomically with `0600` (`rw-------`) permissions**. If an existing file has looser group/world permissions (`mode & 0o077 != 0`), Rust-SQL refuses to load it:
+
+```bash
+export RUST_SQL_KEYFILE="/var/lib/rust-sql/master.key"
+Rust-SQL --web --bind 0.0.0.0 --port 8443
+```
+
+<Aside type="caution" title="Key Loss & Recovery">
+  Rust-SQL never overwrites an existing unreadable or corrupted master key entry. If a keychain entry or keyfile is lost or replaced, previously encrypted passwords in `rust-sql.json` cannot be recovered and must be re-entered.
+</Aside>
