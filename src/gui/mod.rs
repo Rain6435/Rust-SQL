@@ -42,6 +42,7 @@ pub mod modals_safety;
 pub mod modals_tools;
 pub mod panel_ai;
 pub mod query_editor;
+pub mod query_editor_bars;
 pub mod query_editor_tabs;
 pub mod query_editor_toolbar;
 pub mod query_results;
