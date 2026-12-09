@@ -86,6 +86,19 @@ mod tests {
     }
 
     #[test]
+    fn reduce_motion_makes_every_transition_instant() {
+        use crate::gui::theme_tokens::{Density, ThemeMode};
+        let t = AppTheme::resolve(ThemeMode::Dark, Density::Compact, true);
+        assert!(!t.motion.enabled);
+        assert_eq!(
+            (t.motion.fast, t.motion.base, t.motion.slow),
+            (0.0, 0.0, 0.0)
+        );
+        let t = AppTheme::resolve(ThemeMode::Dark, Density::Compact, false);
+        assert!(t.motion.enabled && t.motion.fast > 0.0);
+    }
+
+    #[test]
     fn dialect_colors_are_distinct_across_major_engines() {
         let theme = AppTheme::DARK;
         let pg = theme.dialect_color("postgresql");

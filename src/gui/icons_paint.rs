@@ -256,5 +256,6 @@ pub fn paint_icon(painter: &egui::Painter, rect: Rect, kind: IconKind, color: Co
             painter.line_segment([pt(0.50, 0.38), pt(0.50, 0.58)], s);
             painter.circle_filled(pt(0.50, 0.72), 1.2, color);
         }
+        other => super::icons_paint_extra::paint_icon_extra(painter, rect, other, color),
     }
 }

@@ -1,6 +1,7 @@
 //! Sidebar tree rendering for tables, columns, triggers, indexes, views, functions, and procedures.
 
 use crate::gui::icons::{paint_icon_ui, IconKind};
+use crate::gui::tree_row::{chevron_button, tree_label};
 use crate::gui::RustSqlGuiApp;
 use crate::state::{DbObjectType, ScriptActionType};
 use eframe::egui::{self, RichText};
@@ -31,10 +32,7 @@ impl RustSqlGuiApp {
                 let key = (db_name.to_string(), tbl.name.clone());
                 let tbl_expanded = self.expanded_tables.contains(&key);
                 ui.horizontal(|ui| {
-                    if ui
-                        .small_button(if tbl_expanded { "▾" } else { "▸" })
-                        .clicked()
-                    {
+                    if chevron_button(ui, &theme, tbl_expanded).clicked() {
                         if tbl_expanded {
                             self.expanded_tables.remove(&key);
                         } else {
@@ -46,8 +44,8 @@ impl RustSqlGuiApp {
                             );
                         }
                     }
-                    paint_icon_ui(ui, IconKind::Table, 12.0, theme.accent_secondary);
-                    let item_resp = ui.link(&tbl.name);
+                    paint_icon_ui(ui, IconKind::Table, 13.0, theme.text_muted);
+                    let item_resp = tree_label(ui, &theme, &tbl.name, false);
                     if item_resp.clicked() {
                         self.spawn_default_select(db_name, &tbl.name, tbl.schema.as_deref());
                     }

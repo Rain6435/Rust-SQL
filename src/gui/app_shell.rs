@@ -140,12 +140,12 @@ impl eframe::App for RustSqlGuiApp {
         self.handle_global_shortcuts(&ctx);
 
         let header_frame = egui::Frame::new()
-            .fill(theme.bg_surface)
+            .fill(theme.bg_header)
             .stroke(egui::Stroke::new(1.0, theme.border_hairline))
-            .inner_margin(egui::Margin::symmetric(12, 4));
+            .inner_margin(egui::Margin::symmetric(10, 3));
         egui::Panel::top("rust_sql_header")
             .frame(header_frame)
-            .exact_size(60.0)
+            .exact_size(theme.metrics().control_height + 14.0)
             .show(ui, |ui| self.render_header(ui));
 
         let footer_frame = egui::Frame::new()
@@ -154,7 +154,7 @@ impl eframe::App for RustSqlGuiApp {
             .inner_margin(egui::Margin::symmetric(12, 4));
         egui::Panel::bottom("rust_sql_footer")
             .frame(footer_frame)
-            .exact_size(28.0)
+            .exact_size(theme.metrics().row_height + 6.0)
             .show(ui, |ui| self.render_footer(ui));
 
         self.render_cell_inspector_panel(ui);

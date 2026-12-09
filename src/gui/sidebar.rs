@@ -1,7 +1,7 @@
 //! Query browser layout and database tree sidebar rendering.
 
 use crate::gui::icons::{icon_only_button, paint_icon_ui, IconKind};
-use crate::gui::theme::{badge_pill, subtle_button};
+use crate::gui::tree_row::database_row;
 use crate::gui::RustSqlGuiApp;
 use eframe::egui::{self, CornerRadius, Margin, RichText, Stroke};
 
@@ -38,16 +38,12 @@ impl RustSqlGuiApp {
             .frame(main_frame)
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    let toggle_label = if self.sidebar_collapsed {
-                        "▶ Explorer"
+                    let tip = if self.sidebar_collapsed {
+                        "Show database explorer"
                     } else {
-                        "◀"
+                        "Hide database explorer"
                     };
-                    if ui
-                        .add(subtle_button(&theme, toggle_label))
-                        .on_hover_text("Toggle database explorer")
-                        .clicked()
-                    {
+                    if icon_only_button(ui, &theme, IconKind::PanelLeft, tip).clicked() {
                         self.sidebar_collapsed = !self.sidebar_collapsed;
                     }
                     self.render_query_tabs_bar(ui);
@@ -69,13 +65,9 @@ impl RustSqlGuiApp {
             .map(|s| (s.client.clone(), s.name.clone()))
         {
             ui.horizontal(|ui| {
-                crate::gui::icons::engine_logo_ui(ui, &srv_client, 15.0, &theme);
-                badge_pill(
-                    ui,
-                    &srv_client.to_uppercase(),
-                    theme.dialect_color(&srv_client),
-                );
-                ui.label(RichText::new(&srv_name).strong().color(theme.text_primary));
+                crate::gui::icons::engine_logo_ui(ui, &srv_client, 18.0, &theme);
+                ui.label(RichText::new(&srv_name).strong().color(theme.text_primary))
+                    .on_hover_text(srv_client.to_uppercase());
                 ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
                     if icon_only_button(
                         ui,
@@ -101,15 +93,15 @@ impl RustSqlGuiApp {
             let filter_w = if self.db_search_filter.is_empty() {
                 ui.available_width()
             } else {
-                (ui.available_width() - 24.0).max(60.0)
+                (ui.available_width() - 26.0).max(60.0)
             };
             ui.add(
                 egui::TextEdit::singleline(&mut self.db_search_filter)
-                    .hint_text("Filter databases...")
+                    .hint_text("Search databases and objects...")
                     .desired_width(filter_w),
             );
             if !self.db_search_filter.is_empty()
-                && ui.small_button("×").on_hover_text("Clear").clicked()
+                && icon_only_button(ui, &theme, IconKind::Close, "Clear search").clicked()
             {
                 self.db_search_filter.clear();
             }
@@ -125,6 +117,7 @@ impl RustSqlGuiApp {
             .map(|d| d.name.clone())
             .filter(|name| {
                 self.db_search_filter.trim().is_empty()
+                    || self.expanded_databases.contains(name)
                     || name
                         .to_lowercase()
                         .contains(&self.db_search_filter.to_lowercase())
@@ -138,30 +131,7 @@ impl RustSqlGuiApp {
             for db_name in dbs {
                 let is_current = db_name == current_db;
                 let is_expanded = self.expanded_databases.contains(&db_name);
-                let arrow = if is_expanded { "▾" } else { "▸" };
-                let header_label = format!("{arrow}  {db_name}");
-
-                let text = RichText::new(header_label).strong().color(if is_current {
-                    theme.accent_secondary
-                } else {
-                    theme.text_primary
-                });
-                let resp = ui
-                    .horizontal(|ui| {
-                        ui.spacing_mut().item_spacing.x = 4.0;
-                        paint_icon_ui(
-                            ui,
-                            IconKind::Database,
-                            13.0,
-                            if is_current {
-                                theme.accent_secondary
-                            } else {
-                                theme.text_muted
-                            },
-                        );
-                        ui.selectable_label(is_current, text)
-                    })
-                    .inner;
+                let resp = database_row(ui, &theme, &db_name, is_current, is_expanded);
                 if resp.clicked() {
                     if self.expanded_databases.contains(&db_name) {
                         self.expanded_databases.remove(&db_name);
@@ -172,12 +142,12 @@ impl RustSqlGuiApp {
                 }
 
                 resp.context_menu(|ui| {
-                    if ui.button("🔄 Refresh Database").clicked() {
+                    if ui.button("Refresh Database").clicked() {
                         self.store.refresh_database(&db_name);
                         self.spawn_fetch_database_objects(&db_name);
                         ui.close();
                     }
-                    if ui.button("➕ Open Tab").clicked() {
+                    if ui.button("Open Tab").clicked() {
                         self.store.new_query(&db_name);
                         ui.close();
                     }
@@ -189,14 +159,18 @@ impl RustSqlGuiApp {
                             let obj_filter =
                                 self.db_obj_filters.entry(db_name.clone()).or_default();
                             ui.horizontal(|ui| {
-                                ui.label("🔎");
+                                paint_icon_ui(ui, IconKind::Search, 12.0, theme.text_muted);
                                 ui.add(
                                     egui::TextEdit::singleline(obj_filter)
-                                        .hint_text("Search objects...")
+                                        .hint_text("Filter this database...")
                                         .desired_width(ui.available_width()),
                                 );
                             });
-                            obj_filter.to_lowercase()
+                            if obj_filter.trim().is_empty() {
+                                self.db_search_filter.trim().to_lowercase()
+                            } else {
+                                obj_filter.trim().to_lowercase()
+                            }
                         };
                         ui.checkbox(&mut self.hide_system_schemas, "Hide system schemas");
                         self.render_database_by_schema(
