@@ -234,5 +234,7 @@ pub fn parse_explain_result(res: &QueryRowResult) -> Option<ExplainNode> {
             return Some(tree);
         }
     }
-    parse_sqlite_explain_query_plan(&res.rows)
+    let lines: Vec<String> = joined.lines().map(str::to_string).collect();
+    super::explain_text::parse_pg_explain_text(&lines)
+        .or_else(|| parse_sqlite_explain_query_plan(&res.rows))
 }

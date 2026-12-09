@@ -16,7 +16,7 @@ impl RustSqlGuiApp {
             return;
         };
         let theme = self.current_theme();
-        egui::Window::new("Content Preview")
+        crate::gui::modal_window::modal_window(ctx, "Content Preview")
             .collapsible(false)
             .resizable(true)
             .default_width(520.0)
@@ -82,7 +82,7 @@ impl RustSqlGuiApp {
         let theme = self.current_theme();
 
         if self.store.connections.waiting_private_key_passphrase {
-            egui::Window::new("SSH Private Key Passphrase")
+            crate::gui::modal_window::modal_window(ctx, "SSH Private Key Passphrase")
                 .collapsible(false)
                 .resizable(false)
                 .default_width(380.0)
@@ -128,7 +128,7 @@ impl RustSqlGuiApp {
         }
 
         if self.show_shortcuts_modal {
-            egui::Window::new("Keyboard Shortcuts")
+            crate::gui::modal_window::modal_window(ctx, "Keyboard Shortcuts")
                 .collapsible(false)
                 .resizable(false)
                 .default_width(420.0)
@@ -181,7 +181,7 @@ impl RustSqlGuiApp {
                 .find(|c| c.key == client_key)
                 .map(|c| c.name.as_str())
                 .unwrap_or("Database");
-            egui::Window::new(format!("{client_name} Query Notes"))
+            crate::gui::modal_window::modal_window(ctx, format!("{client_name} Query Notes"))
                 .collapsible(false)
                 .resizable(false)
                 .default_width(440.0)

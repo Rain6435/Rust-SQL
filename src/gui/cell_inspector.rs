@@ -6,9 +6,12 @@ use crate::core::export::write_clipboard_text;
 use crate::core::table_browse::{
     build_browse_sql, classify_cell_value, format_hex_dump, CellInspectKind, TableBrowseSpec,
 };
+use crate::gui::cell_inspector_json::render_json_tree;
+use crate::gui::icons::{icon_only_button, IconKind};
 use crate::gui::theme::{badge_pill, subtle_button};
+use crate::gui::theme_tokens::Radius;
 use crate::gui::RustSqlGuiApp;
-use eframe::egui::{self, RichText};
+use eframe::egui::{self, CornerRadius, Margin, RichText, Stroke};
 use serde_json::{Map, Value};
 use std::collections::HashSet;
 
@@ -31,37 +34,6 @@ pub struct CellInspectorState {
     pub pinned_columns: HashSet<String>,
     /// Last error from building a server-side browse query.
     pub browse_error: Option<String>,
-}
-
-fn render_json_tree(ui: &mut egui::Ui, id_salt: &str, key: &str, val: &Value) {
-    match val {
-        Value::Object(map) => {
-            egui::CollapsingHeader::new(format!("{key} {{{}}}", map.len()))
-                .id_salt((id_salt, key))
-                .default_open(true)
-                .show(ui, |ui| {
-                    for (k, v) in map {
-                        render_json_tree(ui, &format!("{id_salt}.{key}"), k, v);
-                    }
-                });
-        }
-        Value::Array(arr) => {
-            egui::CollapsingHeader::new(format!("{key} [{}]", arr.len()))
-                .id_salt((id_salt, key))
-                .default_open(false)
-                .show(ui, |ui| {
-                    for (i, v) in arr.iter().enumerate() {
-                        render_json_tree(ui, &format!("{id_salt}.{key}"), &format!("[{i}]"), v);
-                    }
-                });
-        }
-        other => {
-            ui.horizontal_wrapped(|ui| {
-                ui.label(RichText::new(format!("{key}:")).strong().small());
-                ui.monospace(RichText::new(other.to_string()).small());
-            });
-        }
-    }
 }
 
 impl RustSqlGuiApp {
@@ -169,12 +141,14 @@ impl RustSqlGuiApp {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new("Row & Cell Inspector").strong());
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if ui.small_button("×").clicked() {
+                        if icon_only_button(ui, &theme, IconKind::Close, "Close inspector")
+                            .clicked()
+                        {
                             self.cell_inspector.open = false;
                         }
                     });
                 });
-                ui.separator();
+                ui.add_space(4.0);
                 let Some(ref row) = self.cell_inspector.selected_row else {
                     ui.label(
                         RichText::new("Click any cell in the result grid to inspect the row.")
@@ -186,62 +160,88 @@ impl RustSqlGuiApp {
                 egui::ScrollArea::vertical().show(ui, |ui| {
                     for (col, val) in row {
                         let focused = self.cell_inspector.selected_col.as_deref() == Some(col);
-                        let title = if focused {
-                            RichText::new(format!("▶ {col}"))
-                                .strong()
-                                .color(theme.accent_primary)
+                        let title = RichText::new(col).strong().color(theme.text_primary);
+                        let (fill, stroke) = if focused {
+                            (theme.bg_selected, Stroke::new(1.0, theme.accent_primary))
                         } else {
-                            RichText::new(col).strong().color(theme.text_primary)
+                            (
+                                egui::Color32::TRANSPARENT,
+                                Stroke::new(1.0, theme.border_hairline),
+                            )
                         };
-                        ui.horizontal(|ui| {
-                            ui.label(title);
-                            match classify_cell_value(val) {
-                                CellInspectKind::Null => badge_pill(ui, "NULL", theme.text_muted),
-                                CellInspectKind::Json(_) => {
-                                    badge_pill(ui, "JSON", theme.accent_secondary)
+                        egui::Frame::new()
+                            .fill(fill)
+                            .stroke(stroke)
+                            .corner_radius(CornerRadius::same(Radius::MD))
+                            .inner_margin(Margin::same(8))
+                            .show(ui, |ui| {
+                                ui.set_min_width(ui.available_width());
+                                ui.horizontal(|ui| {
+                                    ui.label(title);
+                                    match classify_cell_value(val) {
+                                        CellInspectKind::Null => {
+                                            badge_pill(ui, "NULL", theme.text_muted)
+                                        }
+                                        CellInspectKind::Json(_) => {
+                                            badge_pill(ui, "JSON", theme.accent_secondary)
+                                        }
+                                        CellInspectKind::Uuid(_) => {
+                                            badge_pill(ui, "UUID", theme.accent_primary)
+                                        }
+                                        CellInspectKind::Timestamp(_) => {
+                                            badge_pill(ui, "TIMESTAMP", theme.semantic_ok)
+                                        }
+                                        CellInspectKind::HexBlob(ref b) => badge_pill(
+                                            ui,
+                                            &format!("BLOB {}B", b.len()),
+                                            theme.semantic_warn,
+                                        ),
+                                        CellInspectKind::Number(_) => {
+                                            badge_pill(ui, "NUM", theme.accent_primary)
+                                        }
+                                        CellInspectKind::Bool(_) => {
+                                            badge_pill(ui, "BOOL", theme.accent_secondary)
+                                        }
+                                        CellInspectKind::Text(_) => {}
+                                    }
+                                    ui.with_layout(
+                                        egui::Layout::right_to_left(egui::Align::Center),
+                                        |ui| {
+                                            if icon_only_button(
+                                                ui,
+                                                &theme,
+                                                IconKind::Copy,
+                                                "Copy value",
+                                            )
+                                            .clicked()
+                                            {
+                                                write_clipboard_text(&val.to_string());
+                                            }
+                                        },
+                                    );
+                                });
+                                match classify_cell_value(val) {
+                                    CellInspectKind::Null => {}
+                                    CellInspectKind::Json(j) => {
+                                        render_json_tree(ui, col, "root", &j);
+                                    }
+                                    CellInspectKind::HexBlob(bytes) => {
+                                        ui.monospace(
+                                            RichText::new(format_hex_dump(&bytes, 256)).small(),
+                                        );
+                                    }
+                                    CellInspectKind::Uuid(s)
+                                    | CellInspectKind::Timestamp(s)
+                                    | CellInspectKind::Number(s)
+                                    | CellInspectKind::Text(s) => {
+                                        ui.monospace(RichText::new(s).small());
+                                    }
+                                    CellInspectKind::Bool(b) => {
+                                        ui.monospace(RichText::new(b.to_string()).small());
+                                    }
                                 }
-                                CellInspectKind::Uuid(_) => {
-                                    badge_pill(ui, "UUID", theme.accent_primary)
-                                }
-                                CellInspectKind::Timestamp(_) => {
-                                    badge_pill(ui, "TIMESTAMP", theme.semantic_ok)
-                                }
-                                CellInspectKind::HexBlob(ref b) => badge_pill(
-                                    ui,
-                                    &format!("BLOB {}B", b.len()),
-                                    theme.semantic_warn,
-                                ),
-                                CellInspectKind::Number(_) => {
-                                    badge_pill(ui, "NUM", theme.accent_primary)
-                                }
-                                CellInspectKind::Bool(_) => {
-                                    badge_pill(ui, "BOOL", theme.accent_secondary)
-                                }
-                                CellInspectKind::Text(_) => {}
-                            }
-                            if ui.small_button("Copy").clicked() {
-                                write_clipboard_text(&val.to_string());
-                            }
-                        });
-                        match classify_cell_value(val) {
-                            CellInspectKind::Null => {}
-                            CellInspectKind::Json(j) => {
-                                render_json_tree(ui, col, "root", &j);
-                            }
-                            CellInspectKind::HexBlob(bytes) => {
-                                ui.monospace(RichText::new(format_hex_dump(&bytes, 256)).small());
-                            }
-                            CellInspectKind::Uuid(s)
-                            | CellInspectKind::Timestamp(s)
-                            | CellInspectKind::Number(s)
-                            | CellInspectKind::Text(s) => {
-                                ui.monospace(RichText::new(s).small());
-                            }
-                            CellInspectKind::Bool(b) => {
-                                ui.monospace(RichText::new(b.to_string()).small());
-                            }
-                        }
-                        ui.separator();
+                            });
+                        ui.add_space(4.0);
                     }
                 });
             });

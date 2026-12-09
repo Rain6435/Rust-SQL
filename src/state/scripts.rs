@@ -84,6 +84,10 @@ impl AppStore {
         let mut keys_map: HashMap<String, Vec<TableKeysResult>> = HashMap::new();
 
         for tbl in tables {
+            // System catalogs (pg_catalog, information_schema, ...) only add noise to an ERD.
+            if crate::core::catalog::is_system_table_schema(tbl.schema.as_deref()) {
+                continue;
+            }
             let cols = self
                 .db
                 .list_table_columns(database, &tbl.name, tbl.schema.as_deref())

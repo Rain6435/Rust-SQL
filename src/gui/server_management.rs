@@ -191,7 +191,7 @@ impl RustSqlGuiApp {
                     if srv.ssh.is_some() {
                         badge_pill(ui, "SSH", theme.accent_secondary);
                     }
-                    if srv.ssl.is_some() {
+                    if srv.ssl.as_ref().is_some_and(|s| s.is_enabled()) {
                         badge_pill(ui, "SSL", theme.semantic_ok);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
@@ -213,7 +213,7 @@ impl RustSqlGuiApp {
                         if srv.ssh.is_some() {
                             badge_pill(ui, "SSH", theme.accent_secondary);
                         }
-                        if srv.ssl.is_some() {
+                        if srv.ssl.as_ref().is_some_and(|s| s.is_enabled()) {
                             badge_pill(ui, "SSL", theme.semantic_ok);
                         }
                         ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {

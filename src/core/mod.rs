@@ -14,6 +14,7 @@ pub mod dba;
 pub mod dba_dump;
 pub mod errors;
 pub mod explain_plan;
+pub mod explain_text;
 pub mod export;
 pub mod filters;
 pub mod grid_edit;

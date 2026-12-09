@@ -33,6 +33,9 @@ impl RustSqlGuiApp {
             let mut cols_map: HashMap<String, Vec<ListTableColumnsResult>> = HashMap::new();
             let mut keys_map: HashMap<String, Vec<TableKeysResult>> = HashMap::new();
             for tbl in tables {
+                if crate::core::catalog::is_system_table_schema(tbl.schema.as_deref()) {
+                    continue;
+                }
                 let cols = db
                     .list_table_columns(&db_owned, &tbl.name, tbl.schema.as_deref())
                     .await

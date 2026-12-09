@@ -10,7 +10,7 @@ impl RustSqlGuiApp {
     pub(crate) fn render_safety_and_update_modals(&mut self, ctx: &egui::Context) {
         let theme = self.current_theme();
         if let Some((sql, report)) = self.pending_safety_confirm.clone() {
-            egui::Window::new("Destructive Query Warning")
+            crate::gui::modal_window::modal_window(ctx, "Destructive Query Warning")
                 .collapsible(false)
                 .resizable(false)
                 .default_width(440.0)
@@ -52,7 +52,7 @@ impl RustSqlGuiApp {
         }
 
         if let Some(state) = self.update_modal_state.clone() {
-            egui::Window::new("Software Update")
+            crate::gui::modal_window::modal_window(ctx, "Software Update")
                 .collapsible(false)
                 .resizable(false)
                 .default_width(400.0)

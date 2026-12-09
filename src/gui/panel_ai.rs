@@ -108,7 +108,7 @@ impl RustSqlGuiApp {
         let mut pending_task: Option<AiTask> = None;
         let mut insert_draft = false;
 
-        egui::Window::new("AI SQL Assistant (Optional BYOK / Local)")
+        crate::gui::modal_window::modal_window(ctx, "AI SQL Assistant (Optional BYOK / Local)")
             .open(&mut open)
             .default_width(540.0)
             .show(ctx, |ui| {

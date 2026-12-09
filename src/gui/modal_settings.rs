@@ -13,13 +13,13 @@ impl RustSqlGuiApp {
             return;
         }
         let theme = self.current_theme();
-        egui::Window::new("Settings")
+        crate::gui::modal_window::modal_window(ctx, "Settings")
             .collapsible(false)
             .resizable(true)
             .default_width(560.0)
             .show(ctx, |ui| {
                 egui::ScrollArea::vertical()
-                    .max_height(480.0)
+                    .max_height((ctx.content_rect().height() - 200.0).clamp(320.0, 760.0))
                     .show(ui, |ui| {
                         modal_section(
                             ui,

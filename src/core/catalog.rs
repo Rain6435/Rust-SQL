@@ -71,6 +71,11 @@ pub fn is_system_schema(schema: &str) -> bool {
         || lower.starts_with("pg_toast_temp_")
 }
 
+/// Returns `true` when an optional table schema names a built-in system schema.
+pub fn is_system_table_schema(schema: Option<&str>) -> bool {
+    schema.is_some_and(is_system_schema)
+}
+
 /// Groups tables, views, routines, and extended catalog objects under their owning schema,
 /// optionally hiding system schemas (`pg_catalog`, `information_schema`, etc.).
 pub fn group_objects_by_schema(

@@ -88,6 +88,26 @@ pub(crate) fn render_erd_canvas(
     });
     ui.add_space(4.0);
 
+    // Size each card to its widest line so long types are never clipped.
+    let widths: HashMap<String, f32> = tables
+        .iter()
+        .map(|t| {
+            let measure = |text: String, font: FontId| {
+                ui.fonts_mut(|f| f.layout_no_wrap(text, font, Color32::WHITE).size().x)
+            };
+            let mut w = measure(t.name.clone(), FontId::proportional(12.5)) + 16.0;
+            for (ty, col, badge) in &t.columns {
+                let tag = badge
+                    .as_deref()
+                    .map(|b| format!("[{b}] "))
+                    .unwrap_or_default();
+                w = w.max(measure(format!("{tag}{col}: {ty}"), FontId::monospace(10.5)) + 20.0);
+            }
+            (t.name.clone(), w.max(150.0))
+        })
+        .collect();
+    let max_w = widths.values().copied().fold(190.0, f32::max);
+
     // Initialize grid layout for any unpositioned tables
     for (i, t) in tables.iter().enumerate() {
         state
@@ -96,7 +116,7 @@ pub(crate) fn render_erd_canvas(
             .or_insert_with(|| {
                 let col = (i % 3) as f32;
                 let row = (i / 3) as f32;
-                Pos2::new(col * 240.0, row * 210.0)
+                Pos2::new(col * (max_w + 40.0), row * 210.0)
             });
     }
 
@@ -135,7 +155,7 @@ pub(crate) fn render_erd_canvas(
             .copied()
             .unwrap_or(Pos2::ZERO);
         let top_left = to_screen(world, state.pan);
-        let width = 190.0 * zoom;
+        let width = widths.get(&t.name).copied().unwrap_or(190.0) * zoom;
         let height = (30.0 + (t.columns.len().max(1) as f32) * 18.0) * zoom;
         rects_by_name.insert(
             t.name.clone(),
@@ -227,7 +247,7 @@ pub(crate) fn render_erd_canvas(
                 .map(|b| format!("[{b}] "))
                 .unwrap_or_default();
             let color = if badge.is_some() {
-                Color32::from_rgb(245, 158, 11)
+                theme.semantic_warn
             } else {
                 theme.text_primary
             };

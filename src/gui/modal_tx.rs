@@ -117,7 +117,7 @@ impl RustSqlGuiApp {
                 .get(&qid)
                 .map(|q| q.name.clone())
                 .unwrap_or_else(|| format!("Tab #{qid}"));
-            egui::Window::new("Uncommitted Transaction")
+            crate::gui::modal_window::modal_window(ctx, "Uncommitted Transaction")
                 .collapsible(false)
                 .resizable(false)
                 .default_width(380.0)
@@ -144,7 +144,7 @@ impl RustSqlGuiApp {
         }
 
         if self.pending_disconnect_tx {
-            egui::Window::new("Uncommitted Transactions Active")
+            crate::gui::modal_window::modal_window(ctx, "Uncommitted Transactions Active")
                 .collapsible(false)
                 .resizable(false)
                 .default_width(400.0)

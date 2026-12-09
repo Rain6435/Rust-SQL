@@ -111,6 +111,9 @@ pub(crate) fn run_headless_batch(
             let mut cols_map: HashMap<String, Vec<ListTableColumnsResult>> = HashMap::new();
             let mut keys_map: HashMap<String, Vec<TableKeysResult>> = HashMap::new();
             for t in tables {
+                if rust_sql::core::catalog::is_system_table_schema(t.schema.as_deref()) {
+                    continue;
+                }
                 let cols = db_conn
                     .list_table_columns(&t.name, t.schema.as_deref())
                     .await
