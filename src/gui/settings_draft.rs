@@ -12,6 +12,12 @@ pub struct SettingsFormDraft {
     pub limit_query_default_select_top: String,
     /// Whether the dark visual theme is enabled.
     pub enabled_dark_theme: bool,
+    /// Theme mode config string (`light`, `dark`, `high-contrast`).
+    pub theme_mode: String,
+    /// UI density config string (`compact`, `comfortable`).
+    pub ui_density: String,
+    /// Whether UI transitions are reduced to instant changes.
+    pub reduce_motion: bool,
     /// Whether intro animations are disabled.
     pub disabled_open_animation: bool,
     /// Whether connections are displayed as a vertical list instead of cards.
@@ -51,6 +57,9 @@ impl SettingsFormDraft {
             zoom_factor: cfg.zoom_factor,
             limit_query_default_select_top: cfg.limit_query_default_select_top.to_string(),
             enabled_dark_theme: cfg.enabled_dark_theme,
+            theme_mode: cfg.theme_mode.clone(),
+            ui_density: cfg.ui_density.clone(),
+            reduce_motion: cfg.reduce_motion,
             disabled_open_animation: cfg.disabled_open_animation,
             connections_as_list: cfg.connections_as_list,
             custom_font: cfg.custom_font,
@@ -79,7 +88,10 @@ impl SettingsFormDraft {
                 .ok(),
             enabled_auto_complete: Some(self.enabled_auto_complete),
             enabled_live_auto_complete: Some(self.enabled_live_auto_complete),
-            enabled_dark_theme: Some(self.enabled_dark_theme),
+            enabled_dark_theme: Some(self.theme_mode != "light"),
+            theme_mode: Some(self.theme_mode.clone()),
+            ui_density: Some(self.ui_density.clone()),
+            reduce_motion: Some(self.reduce_motion),
             disabled_open_animation: Some(self.disabled_open_animation),
             csv_delimiter: Some(if self.tab_delimited {
                 "  ".to_string()

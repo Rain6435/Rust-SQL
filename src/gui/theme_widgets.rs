@@ -1,6 +1,7 @@
 //! Reusable themed button, badge, card, and modal-section widgets.
 
 use super::theme::AppTheme;
+use super::theme_button::{ButtonKind, ThemedButton};
 use eframe::egui::{self, Color32, CornerRadius, Margin, RichText, Stroke};
 
 /// Renders a compact outlined pill badge (e.g., dialect tag, status indicator, completion kind).
@@ -17,28 +18,19 @@ pub fn badge_pill(ui: &mut egui::Ui, text: &str, accent: Color32) {
         });
 }
 
-/// Builds a primary CTA button styled with the theme's burnished-rust accent.
-pub fn primary_button(theme: &AppTheme, label: &str) -> egui::Button<'static> {
-    egui::Button::new(RichText::new(label).strong().color(theme.accent_primary_fg))
-        .fill(theme.accent_primary)
-        .stroke(Stroke::new(1.0, theme.accent_primary))
-        .corner_radius(CornerRadius::same(4))
+/// Builds a primary CTA button in the theme's single brand accent.
+pub fn primary_button(theme: &AppTheme, label: &str) -> ThemedButton {
+    ThemedButton::new(theme, ButtonKind::Primary, label)
 }
 
-/// Builds a destructive-action button styled with the theme's semantic error color.
-pub fn danger_button(theme: &AppTheme, label: &str) -> egui::Button<'static> {
-    egui::Button::new(RichText::new(label).strong().color(Color32::WHITE))
-        .fill(theme.semantic_err)
-        .stroke(Stroke::new(1.0, theme.semantic_err))
-        .corner_radius(CornerRadius::same(4))
+/// Builds a destructive-action button in the theme's semantic error color.
+pub fn danger_button(theme: &AppTheme, label: &str) -> ThemedButton {
+    ThemedButton::new(theme, ButtonKind::Danger, label)
 }
 
 /// Builds a subtle outlined secondary button.
-pub fn subtle_button(theme: &AppTheme, label: &str) -> egui::Button<'static> {
-    egui::Button::new(RichText::new(label).color(theme.text_primary))
-        .fill(theme.bg_surface)
-        .stroke(Stroke::new(1.0, theme.border_hairline))
-        .corner_radius(CornerRadius::same(4))
+pub fn subtle_button(theme: &AppTheme, label: &str) -> ThemedButton {
+    ThemedButton::new(theme, ButtonKind::Secondary, label)
 }
 
 /// Builds a framed card container with consistent 1px outline and surface fill.

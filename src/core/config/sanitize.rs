@@ -35,6 +35,14 @@ pub fn sanitize_servers(data: &ConfigFile, keys: &dyn KeyProvider) -> Result<Vec
         .collect()
 }
 
+/// Returns `value` when it is one of `allowed` (case-insensitive), otherwise `default`.
+fn sanitize_choice(value: Option<&str>, allowed: &[&str], default: &str) -> String {
+    value
+        .map(|v| v.trim().to_ascii_lowercase())
+        .filter(|v| allowed.contains(&v.as_str()))
+        .unwrap_or_else(|| default.to_string())
+}
+
 /// Returns the fully merged runtime [`Config`] object, optionally bypassing the cache.
 pub fn get_full_sync(force_clean_cache: bool) -> Result<Config, String> {
     if !force_clean_cache {
@@ -99,6 +107,21 @@ pub fn get_full_sync(force_clean_cache: bool) -> Result<Config, String> {
         enabled_auto_complete: app_config.base.enabled_auto_complete.unwrap_or(true),
         enabled_live_auto_complete: app_config.base.enabled_live_auto_complete.unwrap_or(true),
         enabled_dark_theme: app_config.base.enabled_dark_theme.unwrap_or(false),
+        theme_mode: sanitize_choice(
+            app_config.base.theme_mode.as_deref(),
+            &["light", "dark", "high-contrast"],
+            if app_config.base.enabled_dark_theme.unwrap_or(false) {
+                "dark"
+            } else {
+                "light"
+            },
+        ),
+        ui_density: sanitize_choice(
+            app_config.base.ui_density.as_deref(),
+            &["compact", "comfortable"],
+            "compact",
+        ),
+        reduce_motion: app_config.base.reduce_motion.unwrap_or(false),
         disabled_open_animation: app_config.base.disabled_open_animation.unwrap_or(false),
         csv_delimiter: app_config
             .base
@@ -155,4 +178,17 @@ pub fn write_json_file_sync<T: serde::Serialize>(path: &Path, data: &T) -> Resul
     let mut json = serde_json::to_string_pretty(data).map_err(|e| e.to_string())?;
     json.push('\n');
     std::fs::write(path, json).map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod choice_tests {
+    use super::sanitize_choice;
+
+    #[test]
+    fn choice_accepts_known_values_case_insensitively_and_defaults_otherwise() {
+        let allowed = ["light", "dark", "high-contrast"];
+        assert_eq!(sanitize_choice(Some(" Dark "), &allowed, "light"), "dark");
+        assert_eq!(sanitize_choice(Some("neon"), &allowed, "light"), "light");
+        assert_eq!(sanitize_choice(None, &allowed, "dark"), "dark");
+    }
 }

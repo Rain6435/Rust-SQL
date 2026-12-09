@@ -44,11 +44,8 @@ impl RustSqlGuiApp {
                                         .step_by(0.2),
                                     );
                                 });
+                                self.theme_choice_row(ui);
                                 ui.horizontal(|ui| {
-                                    ui.checkbox(
-                                        &mut self.settings_draft.enabled_dark_theme,
-                                        "Dark Theme",
-                                    );
                                     ui.checkbox(
                                         &mut self.settings_draft.connections_as_list,
                                         "List Connections",
@@ -56,6 +53,10 @@ impl RustSqlGuiApp {
                                     ui.checkbox(
                                         &mut self.settings_draft.disabled_open_animation,
                                         "Disable Intro",
+                                    );
+                                    ui.checkbox(
+                                        &mut self.settings_draft.reduce_motion,
+                                        "Reduce motion",
                                     );
                                 });
                                 ui.horizontal(|ui| {

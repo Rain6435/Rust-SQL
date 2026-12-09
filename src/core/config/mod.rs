@@ -180,6 +180,15 @@ pub fn save_settings_sync(settings: &BaseConfig) -> Result<(), String> {
     if settings.enabled_dark_theme.is_some() {
         full.base.enabled_dark_theme = settings.enabled_dark_theme;
     }
+    if settings.theme_mode.is_some() {
+        full.base.theme_mode = settings.theme_mode.clone();
+    }
+    if settings.ui_density.is_some() {
+        full.base.ui_density = settings.ui_density.clone();
+    }
+    if settings.reduce_motion.is_some() {
+        full.base.reduce_motion = settings.reduce_motion;
+    }
     if settings.disabled_open_animation.is_some() {
         full.base.disabled_open_animation = settings.disabled_open_animation;
     }

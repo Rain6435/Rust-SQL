@@ -55,7 +55,8 @@ impl RustSqlGuiApp {
                     .on_hover_text("Switch color theme")
                     .clicked()
                 {
-                    self.settings_draft.enabled_dark_theme = !theme.is_dark;
+                    self.settings_draft.theme_mode =
+                        if theme.is_dark { "light" } else { "dark" }.to_string();
                     let base = self.settings_draft.to_base_config();
                     let _ = self.store.save_config(&base);
                 }
