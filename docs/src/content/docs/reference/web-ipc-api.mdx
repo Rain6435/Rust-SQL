@@ -10,7 +10,7 @@ When running `Rust-SQL --web`, the embedded `axum` server serves the web fronten
 | Method & Path | Auth Required | Body Limit | Purpose |
 | --- | --- | --- | --- |
 | `GET /` | No | — | Serves the Web UI single-page HTML application |
-| `GET /logo.png`, `/assets/editor.js` | No | — | Serves embedded logo and editor JavaScript bundle |
+| `GET /logo.png`, `/assets/{tokens.css,app.css,app.js,results.js,editor.js}` | No | — | Serves the embedded logo, stylesheets, and scripts (compiled in from `web/`; other names return `404`) |
 | `GET /api/health` | No | — | Returns `{"name": "Rust-SQL", "version": "...", "status": "ok"}` |
 | `POST /api/login` | No (Rate-limited) | `1 MiB` | Authenticates Argon2id credentials; sets `rust_sql_session` cookie & returns `{ user, csrfToken }` |
 | `POST /api/logout` | Cookie + `X-CSRF-Token` | `1 MiB` | Revokes active session |

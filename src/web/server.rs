@@ -7,7 +7,6 @@
 
 use crate::core::appdb::AppDb;
 use crate::core::keys::system_key_provider;
-use crate::web::assets_editor::RUST_SQL_WEB_EDITOR_JS;
 use crate::web::auth::{
     authenticate, error_response, handle_login, handle_logout, handle_session, source_ip,
 };
@@ -18,7 +17,7 @@ use crate::web::settings::{
 use crate::web::state::{IpcCtx, WebApp};
 use crate::web::{dispatch_ipc_event, IpcRequest, RUST_SQL_WEB_HTML};
 use axum::body::Bytes;
-use axum::extract::{ConnectInfo, DefaultBodyLimit, Request, State};
+use axum::extract::{ConnectInfo, DefaultBodyLimit, Path, Request, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
 use axum::middleware::{self, Next};
 use axum::response::{Html, IntoResponse, Json, Response};
@@ -135,12 +134,13 @@ async fn handle_index() -> Html<&'static str> {
     Html(RUST_SQL_WEB_HTML)
 }
 
-async fn handle_editor_js() -> Response {
-    (
-        [(header::CONTENT_TYPE, "text/javascript; charset=utf-8")],
-        RUST_SQL_WEB_EDITOR_JS,
-    )
-        .into_response()
+async fn handle_asset(Path(name): Path<String>) -> Response {
+    match crate::web::assets::asset(&name) {
+        Some((content_type, body)) => {
+            ([(header::CONTENT_TYPE, content_type)], body).into_response()
+        }
+        None => StatusCode::NOT_FOUND.into_response(),
+    }
 }
 
 async fn handle_logo() -> impl IntoResponse {
@@ -164,7 +164,7 @@ pub fn build_web_router(app: Arc<WebApp>) -> Router {
         .route("/api/login", post(handle_login))
         .route("/api/logout", post(handle_logout))
         .route("/api/session", get(handle_session))
-        .route("/assets/editor.js", get(handle_editor_js))
+        .route("/assets/{name}", get(handle_asset))
         .route("/api/ipc", post(handle_ipc))
         .route(
             "/api/ipc/import",

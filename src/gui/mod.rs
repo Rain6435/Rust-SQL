@@ -77,6 +77,7 @@ pub mod theme_contrast;
 pub mod theme_dialect;
 pub mod theme_palette;
 pub mod theme_tokens;
+pub mod theme_web_tokens;
 pub mod theme_widgets;
 pub mod tree_row;
 

@@ -25,7 +25,7 @@ This threat model describes what **Rust-SQL** protects, from whom, how each cont
 | **OS User running Rust-SQL** | Everything on that machine (`rust-sql.json`, `rust-sql.db`, OS keychain, keyfiles) | N/A — Rust-SQL does not defend against its own OS user |
 | **Web Administrator (`is_admin`)** | Managing accounts, grants, saved connections, settings, host-key pin deletions, and reading `audit_events` | Reading saved plaintext passwords (never returned by any IPC event, admins included) |
 | **Web User** | Querying and importing on granted connections | Any ungranted connection (`403`) or admin IPC action (`403`) |
-| **Unauthenticated Network Peer** | Nothing | Everything (`401` on all routes except `/`, `/logo.png`, `/assets/editor.js`, `/api/health`, `/api/login`) |
+| **Unauthenticated Network Peer** | Nothing | Everything (`401` on all routes except `/`, `/logo.png`, `/assets/*`, `/api/health`, `/api/login`) |
 | **Browser ↔ Web Server Network** | Nothing | Confidentiality & integrity; HTTPS (`rustls`) is mandatory off loopback |
 | **Rust-SQL ↔ SSH Bastion Network** | Nothing | Bastion identity; verified against encrypted TOFU SHA-256 pins |
 | **Target Database Server** | Returning result rows & metadata | Executing code in Rust-SQL (server values are never re-parsed as SQL or HTML) |
