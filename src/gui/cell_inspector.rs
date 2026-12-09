@@ -112,14 +112,6 @@ impl RustSqlGuiApp {
                     }
                 }
             }
-            let insp_label = if self.cell_inspector.open {
-                "Hide Inspector"
-            } else {
-                "Row Inspector"
-            };
-            if ui.add(subtle_button(&theme, insp_label)).clicked() {
-                self.cell_inspector.open = !self.cell_inspector.open;
-            }
             if let Some(ref err) = self.cell_inspector.browse_error {
                 ui.colored_label(theme.semantic_err, err);
             }

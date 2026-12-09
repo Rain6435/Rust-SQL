@@ -180,9 +180,7 @@ impl RustSqlGuiApp {
                 self.render_result_toolbar(ui, idx, res, query_tab, secs, display_rows.len(), row_count, is_filtered, &csv_delim);
                 ui.add_space(4.0);
                 if idx == 0 {
-                    self.render_grid_edit_bar(ui, res);
-                    self.render_server_browse_bar(ui, res);
-                    ui.add_space(4.0);
+                    self.render_grid_tools(ui, res);
                 }
 
                 if display_rows.is_empty() {

@@ -2,11 +2,15 @@
 
 use crate::common::types::QueryRowResult;
 use crate::core::result_ops::compute_column_stats;
-use crate::gui::icons::{paint_icon_ui, IconKind};
+use crate::gui::icons::{icon_only_button, icon_subtle_button, paint_icon_ui, IconKind};
 use crate::gui::theme::{badge_pill, subtle_button};
+use crate::gui::theme_tokens::Radius;
 use crate::gui::RustSqlGuiApp;
 use crate::state::QueryTab;
 use eframe::egui::{self, CornerRadius, Margin, RichText, Stroke};
+
+/// Result formats offered by the Export and Copy menus.
+const EXPORT_FORMATS: [&str; 5] = ["CSV", "JSON", "MARKDOWN", "SQL", "JSONL"];
 
 impl RustSqlGuiApp {
     #[allow(clippy::too_many_arguments)]
@@ -32,80 +36,84 @@ impl RustSqlGuiApp {
         egui::Frame::new()
             .fill(theme.bg_surface)
             .stroke(Stroke::new(1.0, theme.border_hairline))
-            .corner_radius(CornerRadius::same(6))
-            .inner_margin(Margin::symmetric(10, 6))
+            .corner_radius(CornerRadius::same(Radius::LG))
+            .inner_margin(Margin::symmetric(8, 4))
             .show(ui, |ui| {
-                ui.horizontal_wrapped(|ui| {
+                ui.horizontal(|ui| {
                     badge_pill(ui, &count_badge, theme.accent_secondary);
+                    ui.label(
+                        RichText::new(format!("{secs:.3}s"))
+                            .monospace()
+                            .size(theme.metrics().text.label)
+                            .color(theme.text_muted),
+                    );
                     if let Some(page) = query_tab.page.as_ref().filter(|_| idx == 0) {
-                        ui.label(
-                            RichText::new(format!("page {}", page.page_size))
-                                .small()
-                                .color(theme.text_muted),
-                        );
                         if page.next.is_some() {
                             if ui.add(subtle_button(&theme, "Load more")).clicked() {
                                 self.spawn_fetch_more_rows();
                             }
                         } else {
-                            ui.label(RichText::new("all loaded").small().color(theme.text_muted));
+                            ui.label(
+                                RichText::new(format!("all loaded (page {})", page.page_size))
+                                    .size(theme.metrics().text.label)
+                                    .color(theme.text_muted),
+                            );
                         }
                     }
+                    if row_count == 0 {
+                        return;
+                    }
                     ui.separator();
-                    ui.label(
-                        RichText::new(format!("{:.3}s", secs))
-                            .monospace()
-                            .small()
-                            .color(theme.accent_primary),
+                    paint_icon_ui(ui, IconKind::Search, 12.0, theme.text_muted);
+                    ui.add(
+                        egui::TextEdit::singleline(&mut self.result_filter_text)
+                            .hint_text("Filter rows...")
+                            .desired_width(150.0),
                     );
-                    if row_count > 0 {
-                        ui.separator();
-                        paint_icon_ui(ui, IconKind::Search, 12.0, theme.text_muted);
-                        ui.add(
-                            egui::TextEdit::singleline(&mut self.result_filter_text)
-                                .hint_text("Filter rows...")
-                                .desired_width(130.0),
-                        );
-                        if is_filtered
-                            && ui.small_button("×").on_hover_text("Clear filter").clicked()
-                        {
-                            self.result_filter_text.clear();
+                    if is_filtered
+                        && icon_only_button(ui, &theme, IconKind::Close, "Clear filter").clicked()
+                    {
+                        self.result_filter_text.clear();
+                    }
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        let insp = if self.cell_inspector.open {
+                            "Hide inspector"
+                        } else {
+                            "Inspector"
+                        };
+                        if icon_subtle_button(ui, &theme, IconKind::PanelLeft, insp).clicked() {
+                            self.cell_inspector.open = !self.cell_inspector.open;
                         }
-                        if ui
-                            .horizontal(|ui| {
-                                ui.spacing_mut().item_spacing.x = 3.0;
-                                paint_icon_ui(ui, IconKind::Chart, 12.0, theme.accent_secondary);
-                                ui.small_button("Stats")
-                            })
-                            .inner
-                            .clicked()
-                        {
+                        let copy = icon_subtle_button(ui, &theme, IconKind::Copy, "Copy");
+                        egui::Popup::menu(&copy).show(|ui| {
+                            for fmt in EXPORT_FORMATS {
+                                if ui.button(fmt).clicked() {
+                                    let _ = self.store.db.export_query_result_to_clipboard(
+                                        &res.rows,
+                                        fmt,
+                                        Some(csv_delim),
+                                    );
+                                    self.store.status = format!("Copied result as {fmt}");
+                                    ui.close();
+                                }
+                            }
+                        });
+                        let save = icon_subtle_button(ui, &theme, IconKind::Download, "Export");
+                        egui::Popup::menu(&save).show(|ui| {
+                            for fmt in EXPORT_FORMATS {
+                                if ui.button(fmt).clicked() {
+                                    self.show_export_file_modal = Some((idx, fmt.to_string()));
+                                    ui.close();
+                                }
+                            }
+                        });
+                        if icon_subtle_button(ui, &theme, IconKind::Chart, "Stats").clicked() {
                             let col_names: Vec<String> =
                                 res.fields.iter().map(|f| f.name.clone()).collect();
                             self.stats_modal_data =
                                 Some(compute_column_stats(&res.rows, &col_names));
                         }
-                        ui.separator();
-                        paint_icon_ui(ui, IconKind::Download, 12.0, theme.text_muted);
-                        ui.label(RichText::new("Save:").small().color(theme.text_muted));
-                        for fmt in ["CSV", "JSON", "MARKDOWN", "SQL", "JSONL"] {
-                            if ui.small_button(fmt).clicked() {
-                                self.show_export_file_modal = Some((idx, fmt.to_string()));
-                            }
-                        }
-                        ui.separator();
-                        paint_icon_ui(ui, IconKind::Copy, 12.0, theme.text_muted);
-                        ui.label(RichText::new("Copy:").small().color(theme.text_muted));
-                        for fmt in ["CSV", "JSON", "MARKDOWN", "SQL", "JSONL"] {
-                            if ui.small_button(fmt).clicked() {
-                                let _ = self.store.db.export_query_result_to_clipboard(
-                                    &res.rows,
-                                    fmt,
-                                    Some(csv_delim),
-                                );
-                            }
-                        }
-                    }
+                    });
                 });
             });
     }
