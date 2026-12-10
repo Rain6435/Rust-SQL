@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+- **Enterprise UI rework.** Shared design tokens (light, dark, high-contrast; compact or comfortable
+  density) across the desktop GUI, web UI and TUI. Desktop: new shell, typed results grid with cell
+  inspector, consistent modals with Escape-to-close, real database engine logos, motion tokens that
+  respect "Reduce motion". Web: UI moved to `web/` (embedded with `include_str!`), real results
+  table, schema-grouped table filter, inline errors, dark and high-contrast themes, responsive
+  layout, Playwright smoke test. TUI: palette from the shared tokens, focus-aware panels, typed
+  and right-aligned result columns, `NO_COLOR` and 256-colour support, `h` toggles system tables.
+- ERD and the server-card SSL badge no longer include system catalogs / disabled SSL, and PostgreSQL
+  text `EXPLAIN` plans are shown as a tree.
+
 ## [2.1.4] - 2026-11-25
 
 ### Changed

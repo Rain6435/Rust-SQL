@@ -9,6 +9,9 @@ pub mod params;
 pub mod render_database;
 pub mod render_import;
 pub mod render_servers;
+pub mod tables;
+pub mod theme;
+pub mod theme_quantize;
 
 use crate::core::completion::Completions;
 use crate::gui::ServerFormDraft;
@@ -89,6 +92,10 @@ pub struct TuiApp {
     pub completion: Option<Completions>,
     /// Highlighted suggestion in [`Self::completion`].
     pub completion_idx: usize,
+    /// Terminal palette and semantic styles.
+    pub theme: theme::TuiTheme,
+    /// Whether system catalog tables appear in the table list.
+    pub show_system_tables: bool,
 }
 
 impl Default for TuiApp {
@@ -102,6 +109,12 @@ impl TuiApp {
     pub fn new() -> Self {
         let mut store = AppStore::new();
         let _ = store.load_config();
+        let mode = store
+            .config
+            .data
+            .as_ref()
+            .map(|c| c.theme_mode.clone())
+            .unwrap_or_default();
         Self {
             store,
             route: TuiRoute::ServerList,
@@ -116,6 +129,8 @@ impl TuiApp {
             import: None,
             completion: None,
             completion_idx: 0,
+            theme: theme::TuiTheme::detect(&mode),
+            show_system_tables: false,
         }
     }
 }

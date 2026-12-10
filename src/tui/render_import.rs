@@ -5,9 +5,9 @@ use crate::core::params::ParamValue;
 use crate::tui::TuiApp;
 use ratatui::{
     layout::Rect,
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::Line,
-    widgets::{Block, Borders, Clear, Paragraph, Wrap},
+    widgets::{Clear, Paragraph, Wrap},
 };
 
 /// Longest preview cell shown before it is cut.
@@ -50,20 +50,20 @@ impl TuiApp {
                 if editing { "█" } else { "" }
             ),
             if editing {
-                bold.fg(Color::Yellow)
+                bold.patch(self.theme.accent())
             } else {
                 bold
             },
         ));
         match &st.message {
-            Some(Ok(m)) => lines.push(Line::styled(m.clone(), Style::default().fg(Color::Green))),
-            Some(Err(e)) => lines.push(Line::styled(e.clone(), Style::default().fg(Color::Red))),
+            Some(Ok(m)) => lines.push(Line::styled(m.clone(), self.theme.ok())),
+            Some(Err(e)) => lines.push(Line::styled(e.clone(), self.theme.err())),
             None => lines.push(Line::from("")),
         }
         if self.store.read_only_mode {
             lines.push(Line::styled(
                 "Read-Only mode: import is disabled.",
-                Style::default().fg(Color::Red),
+                self.theme.err(),
             ));
         }
         let keys = if let Some(data) = &st.data {
@@ -76,11 +76,9 @@ impl TuiApp {
             for (i, name) in data.columns.iter().enumerate() {
                 let target = st.mapping.get(i).cloned().flatten();
                 let sample = data.rows.first().and_then(|r| r.get(i)).map(cell);
-                let marker = if i == st.selected { "▶" } else { " " };
+                let marker = if i == st.selected { "▌" } else { " " };
                 let style = if i == st.selected {
-                    Style::default()
-                        .fg(Color::Yellow)
-                        .add_modifier(Modifier::BOLD)
+                    self.theme.selected()
                 } else {
                     Style::default()
                 };
@@ -105,7 +103,7 @@ impl TuiApp {
                         if st.confirmed { "x" } else { " " },
                         data.rows.len()
                     ),
-                    Style::default().fg(Color::Magenta),
+                    self.theme.warn(),
                 ));
             }
             " [Up/Down] Column  [Left/Right] Target  [y] Confirm  [Enter] Import  [e] Path  [Esc] Close "
@@ -120,10 +118,8 @@ impl TuiApp {
         f.render_widget(Clear, popup);
         f.render_widget(
             Paragraph::new(lines).wrap(Wrap { trim: false }).block(
-                Block::default()
-                    .borders(Borders::ALL)
-                    .border_style(Style::default().fg(Color::Yellow))
-                    .title(format!(" Import into {target} "))
+                self.theme
+                    .panel(format!(" Import into {target} "), true)
                     .title_bottom(keys),
             ),
             popup,

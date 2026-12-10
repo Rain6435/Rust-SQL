@@ -201,6 +201,8 @@ fn test_tui_navigation() {
         import: None,
         completion: None,
         completion_idx: 0,
+        theme: rust_sql::tui::theme::TuiTheme::detect(""),
+        show_system_tables: false,
     };
     assert_eq!(tui.route, TuiRoute::ServerList);
     let rt = tokio::runtime::Builder::new_current_thread()

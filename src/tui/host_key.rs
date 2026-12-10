@@ -3,8 +3,7 @@
 use crate::tui::{DatabaseFocus, TuiApp, TuiRoute};
 use crossterm::event::{self, KeyCode};
 use ratatui::layout::Rect;
-use ratatui::style::{Color, Modifier, Style};
-use ratatui::widgets::{Block, Borders, Clear, Paragraph, Wrap};
+use ratatui::widgets::{Clear, Paragraph, Wrap};
 use tokio::runtime::Runtime;
 
 impl TuiApp {
@@ -54,18 +53,12 @@ impl TuiApp {
             ch.prompt_text(),
             ch.fingerprint_sha256
         );
-        let msg = Paragraph::new(text).wrap(Wrap { trim: false }).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(" Verify SSH host key "),
-        );
+        let msg = Paragraph::new(text)
+            .wrap(Wrap { trim: false })
+            .block(self.theme.panel(" Verify SSH host key ", true));
         f.render_widget(Clear, area);
         f.render_widget(msg, area);
-        let shortcuts = Paragraph::new(" [y] Trust key  [n/Esc] Cancel").style(
-            Style::default()
-                .fg(Color::Yellow)
-                .add_modifier(Modifier::BOLD),
-        );
+        let shortcuts = Paragraph::new(self.theme.key_hints(" [y] Trust key  [n/Esc] Cancel"));
         f.render_widget(Clear, footer);
         f.render_widget(shortcuts, footer);
     }

@@ -11,8 +11,8 @@ use crate::tui::TuiApp;
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 use ratatui::{
     layout::Rect,
-    style::{Color, Modifier, Style},
-    widgets::{Block, Borders, Clear, List, ListItem},
+    style::Style,
+    widgets::{Clear, List, ListItem},
 };
 use tokio::runtime::Runtime;
 
@@ -103,7 +103,7 @@ impl TuiApp {
                     CompletionKind::Keyword => "kw",
                 };
                 let style = if i == self.completion_idx {
-                    Style::default().fg(Color::Black).bg(Color::Yellow)
+                    self.theme.selected()
                 } else {
                     Style::default()
                 };
@@ -122,13 +122,7 @@ impl TuiApp {
             self.completion_idx + 1,
             c.items.len()
         );
-        let list = List::new(items).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_style(Style::default().fg(Color::Cyan))
-                .title(title)
-                .title_style(Style::default().add_modifier(Modifier::BOLD)),
-        );
+        let list = List::new(items).block(self.theme.panel(title, true));
         f.render_widget(list, area);
     }
 }

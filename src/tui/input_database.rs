@@ -53,28 +53,23 @@ impl TuiApp {
                         database,
                     };
                 }
+                KeyCode::Char('h') => {
+                    self.show_system_tables = !self.show_system_tables;
+                    self.selected_table_idx = 0;
+                }
                 KeyCode::Up | KeyCode::Char('k') => {
                     self.selected_table_idx = self.selected_table_idx.saturating_sub(1);
                 }
                 KeyCode::Down | KeyCode::Char('j') => {
-                    let len = self
-                        .store
-                        .tables
-                        .items_by_database
-                        .get(&database)
-                        .map(|v| v.len())
-                        .unwrap_or(0);
+                    let len = self.visible_tables(&database).len();
                     if self.selected_table_idx + 1 < len {
                         self.selected_table_idx += 1;
                     }
                 }
                 KeyCode::Enter => {
                     if let Some(tbl) = self
-                        .store
-                        .tables
-                        .items_by_database
-                        .get(&database)
-                        .and_then(|v| v.get(self.selected_table_idx))
+                        .visible_tables(&database)
+                        .get(self.selected_table_idx)
                         .cloned()
                     {
                         let client = self

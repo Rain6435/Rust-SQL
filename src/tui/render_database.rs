@@ -3,12 +3,13 @@
 
 use crate::common::types::{ConnectionMode, EMULATED_BANNER};
 use crate::common::utils::value_to_string;
+use crate::gui::grid_cell_kind::CellKind;
 use crate::tui::{DatabaseFocus, TuiApp};
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::Style,
     text::{Line, Span},
-    widgets::{Block, Borders, Cell, List, ListItem, Paragraph, Row, Table},
+    widgets::{Cell, List, ListItem, Paragraph, Row, Table},
 };
 use serde_json::Value;
 
@@ -32,85 +33,55 @@ impl TuiApp {
             .constraints([Constraint::Length(8), Constraint::Min(5)])
             .split(h_chunks[1]);
 
-        let tables = self
-            .store
-            .tables
-            .items_by_database
-            .get(database)
-            .cloned()
-            .unwrap_or_default();
+        let tables = self.visible_tables(database);
         let table_items: Vec<ListItem> = tables
             .iter()
             .enumerate()
             .map(|(idx, t)| {
-                let prefix = if idx == self.selected_table_idx {
-                    "▶ "
+                let active = idx == self.selected_table_idx;
+                let item = ListItem::new(Line::from(vec![
+                    Span::styled(if active { " ▌ " } else { "   " }, self.theme.accent()),
+                    Span::raw(t.name.clone()),
+                ]));
+                if active {
+                    item.style(self.theme.selected())
                 } else {
-                    "  "
-                };
-                let style = if idx == self.selected_table_idx {
-                    Style::default()
-                        .fg(Color::Yellow)
-                        .add_modifier(Modifier::BOLD)
-                } else {
-                    Style::default()
-                };
-                ListItem::new(format!("{prefix}{}", t.name)).style(style)
+                    item
+                }
             })
             .collect();
 
-        let tbl_border_style = if self.db_focus == DatabaseFocus::TableList {
-            Style::default().fg(Color::Yellow)
-        } else {
-            Style::default()
-        };
-        let tbl_list = List::new(table_items).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_style(tbl_border_style)
-                .title(format!(
-                    " Tables ({database}){}{} ",
-                    if emulated { " [EMULATED]" } else { "" },
-                    if self.store.read_only_mode {
-                        " [READ-ONLY]"
-                    } else {
-                        ""
-                    }
-                )),
-        );
+        let tbl_list = List::new(table_items).block(self.theme.panel(
+            format!(
+                " Tables ({database}){}{} ",
+                if emulated { " [EMULATED]" } else { "" },
+                if self.store.read_only_mode {
+                    " [READ-ONLY]"
+                } else {
+                    ""
+                }
+            ),
+            self.db_focus == DatabaseFocus::TableList,
+        ));
         f.render_widget(tbl_list, h_chunks[0]);
 
-        let query_border_style = if matches!(
+        let query_focused = matches!(
             self.db_focus,
             DatabaseFocus::QueryArea | DatabaseFocus::Params
-        ) {
-            Style::default().fg(Color::Yellow)
-        } else {
-            Style::default()
-        };
-        let query_box = Paragraph::new(self.query_box_text()).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .border_style(query_border_style)
-                .title(match self.store.statement_timeout_label() {
-                    Some(t) => format!(" Query ({t}) "),
-                    None => " Query ".to_string(),
-                }),
         );
+        let query_box = Paragraph::new(self.query_box_text()).block(self.theme.panel(
+            match self.store.statement_timeout_label() {
+                Some(t) => format!(" Query ({t}) "),
+                None => " Query ".to_string(),
+            },
+            query_focused,
+        ));
         f.render_widget(query_box, r_chunks[0]);
 
-        let res_border_style = if self.db_focus == DatabaseFocus::QueryResults {
-            Style::default().fg(Color::Yellow)
-        } else {
-            Style::default()
-        };
         let results_title = if emulated {
             Line::from(Span::styled(
                 format!(" {EMULATED_BANNER} "),
-                Style::default()
-                    .fg(Color::White)
-                    .bg(Color::Red)
-                    .add_modifier(Modifier::BOLD),
+                self.theme.alert(),
             ))
         } else {
             let page = self.store.current_query().and_then(|q| q.page.as_ref());
@@ -129,37 +100,84 @@ impl TuiApp {
                 },
             )
         };
-        let results_block = Block::default()
-            .borders(Borders::ALL)
-            .border_style(res_border_style)
-            .title(results_title);
+        let results_block = self
+            .theme
+            .panel(results_title, self.db_focus == DatabaseFocus::QueryResults);
 
         if let Some(q) = self.store.current_query() {
             if let Some(ref err) = q.error {
-                let err_p = Paragraph::new(err.as_str())
-                    .style(Style::default().fg(Color::Red))
+                let err_p = Paragraph::new(format!("✖ {err}"))
+                    .style(self.theme.err())
+                    .wrap(ratatui::widgets::Wrap { trim: false })
                     .block(results_block);
                 f.render_widget(err_p, r_chunks[1]);
             } else if let Some(Some(first)) = q.results.as_ref().map(|r| r.first()) {
                 if !first.fields.is_empty() {
-                    let header_cells = first.fields.iter().map(|fld| {
-                        Cell::from(fld.name.clone()).style(
-                            Style::default()
-                                .fg(Color::Cyan)
-                                .add_modifier(Modifier::BOLD),
-                        )
+                    let th = &self.theme;
+                    let kinds: Vec<CellKind> = first
+                        .fields
+                        .iter()
+                        .map(|fld| {
+                            let sample = first
+                                .rows
+                                .iter()
+                                .find_map(|r| r.get(&fld.name))
+                                .filter(|v| !v.is_null());
+                            CellKind::classify(fld.data_type.as_deref(), sample)
+                        })
+                        .collect();
+                    let align = |text: String, kind: CellKind| {
+                        let line = Line::from(text);
+                        if kind.right_aligned() {
+                            line.right_aligned()
+                        } else {
+                            line
+                        }
+                    };
+                    let header_cells = first.fields.iter().zip(&kinds).map(|(fld, k)| {
+                        Cell::from(align(fld.name.clone(), *k)).style(th.grid_header())
                     });
                     let header = Row::new(header_cells).height(1);
-                    let rows = first.rows.iter().map(|row_map| {
-                        let cells = first.fields.iter().map(|fld| {
+                    let rows = first.rows.iter().enumerate().map(|(n, row_map)| {
+                        let cells = first.fields.iter().zip(&kinds).map(|(fld, k)| {
                             let val = row_map.get(&fld.name).unwrap_or(&Value::Null);
-                            Cell::from(value_to_string(val))
+                            let (text, style) = match (val, k) {
+                                (Value::Null, _) => ("NULL".to_string(), th.muted()),
+                                (v, CellKind::Number) => (value_to_string(v), th.number()),
+                                (v, CellKind::Temporal) => (value_to_string(v), th.temporal()),
+                                (v, CellKind::Bool) => (value_to_string(v), th.boolean()),
+                                (v, _) => (value_to_string(v), Style::default()),
+                            };
+                            Cell::from(align(text, *k)).style(style)
                         });
-                        Row::new(cells).height(1)
+                        let row = Row::new(cells).height(1);
+                        if n % 2 == 1 {
+                            row.style(th.stripe())
+                        } else {
+                            row
+                        }
                     });
-                    let widths: Vec<Constraint> =
-                        first.fields.iter().map(|_| Constraint::Min(14)).collect();
-                    let table = Table::new(rows, widths).header(header).block(results_block);
+                    // Size each column to its header and first rows, within sensible bounds.
+                    let widths: Vec<Constraint> = first
+                        .fields
+                        .iter()
+                        .map(|fld| {
+                            let longest = first
+                                .rows
+                                .iter()
+                                .take(50)
+                                .filter_map(|r| r.get(&fld.name))
+                                .map(|v| value_to_string(v).chars().count())
+                                .max()
+                                .unwrap_or(0);
+                            let w = longest.max(fld.name.chars().count()).clamp(4, 36);
+                            Constraint::Length(w as u16)
+                        })
+                        .collect();
+                    let table = Table::new(rows, widths)
+                        .column_spacing(2)
+                        .header(header)
+                        .block(results_block);
                     f.render_widget(table, r_chunks[1]);
                 } else {
                     let msg = Paragraph::new(format!(
@@ -182,7 +200,7 @@ impl TuiApp {
 
         let shortcut_text = match self.db_focus {
             DatabaseFocus::TableList => {
-                " [Enter] Select  [i] Import  [c] Change database  [s] Servers  [Tab/C-e] Editor  [q] Quit"
+                " [Enter] Select  [i] Import  [h] System tables  [c] Change database  [s] Servers  [Tab/C-e] Editor  [q] Quit"
             }
             DatabaseFocus::QueryArea => {
                 " [C-x/F5] Execute  [C-Space] Complete  [C-u] Clear  [Tab/C-e] Switch Focus  [Esc] Tables"
@@ -194,10 +212,7 @@ impl TuiApp {
                 " [m] More rows  [Tab/C-e] Editor  [Esc] Table List  [q] Quit"
             }
         };
-        f.render_widget(
-            Paragraph::new(shortcut_text).style(Style::default().fg(Color::Cyan)),
-            footer,
-        );
+        f.render_widget(Paragraph::new(self.theme.key_hints(shortcut_text)), footer);
         if self.db_focus == DatabaseFocus::QueryArea {
             self.render_completion(f, r_chunks[0]);
         }
