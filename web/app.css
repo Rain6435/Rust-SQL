@@ -146,3 +146,18 @@ dialog .body > table { inline-size: 100%; }
 .grid th button:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
 .grid th[aria-sort="ascending"] button::after { content: " ▲"; font-size: 9px; color: var(--accent); }
 .grid th[aria-sort="descending"] button::after { content: " ▼"; font-size: 9px; color: var(--accent); }
+
+/* Administration */
+#admin-nav { display: inline-flex; gap: var(--space-2); margin-inline-start: var(--space-3); }
+#admin-nav button[aria-current="true"] { background: var(--accent-subtle); border-color: var(--accent); font-weight: 600; }
+.audit-filters { display: grid; gap: var(--space-3) var(--space-4); grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); align-items: end; margin-block-end: var(--space-4); }
+.audit-filters .actions { grid-column: 1 / -1; }
+.audit-filters input, .audit-filters select { inline-size: 100%; }
+.grid.audit tbody tr { cursor: pointer; }
+.grid.audit td { max-inline-size: 280px; }
+.pill { padding: 0 var(--space-3); border-radius: var(--radius-md); border: 1px solid currentColor; font-size: 11px; }
+.pill.ok { color: var(--ok); }
+.pill.bad { color: var(--err); }
+dl.detail { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); margin: 0; }
+dl.detail dt { color: var(--text-muted); }
+dl.detail dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }

@@ -67,6 +67,16 @@ await step('no horizontal scrolling on a phone', async () => {
   assert(overflow <= 0, `page overflows by ${overflow}px`);
 });
 
+await step('admins can open the audit log (skipped for regular users)', async () => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  if (!(await page.locator('#admin-nav').isVisible())) return;
+  await page.click('[data-testid=nav-audit]');
+  await page.waitForSelector('[data-testid=audit-row]');
+  assert((await page.locator('[data-testid=audit-row]').count()) > 0);
+  await page.click('#nav-connections');
+  await page.waitForSelector('#server-list');
+});
+
 await step('signs out', async () => {
   await page.click('#logout-btn');
   await page.waitForSelector('#login-form');

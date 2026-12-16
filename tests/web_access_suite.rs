@@ -190,6 +190,7 @@ async fn admin_only_events_are_refused_for_regular_users_and_audited() {
         (USERS_SET_ADMIN, vec![json!(bob.id), json!(true)]),
         (GRANTS_ADD, vec![json!(bob.id), json!(id)]),
         (AUDIT_LIST, vec![]),
+        (AUDIT_KINDS, vec![]),
         (
             SERVERS_ADD,
             vec![json!({ "name": "n", "client": "sqlite" })],
@@ -220,7 +221,7 @@ async fn admin_only_events_are_refused_for_regular_users_and_audited() {
             .iter()
             .filter(|a| a.event_type == "access_denied")
             .count(),
-        13
+        14
     );
     assert_eq!(t.app.db.list_users().unwrap().len(), 1);
 }

@@ -47,8 +47,10 @@ pub const GRANTS_LIST: &str = "GRANTS_LIST";
 pub const GRANTS_ADD: &str = "GRANTS_ADD";
 /// Admin: revoke `(userId, connectionId)`.
 pub const GRANTS_REMOVE: &str = "GRANTS_REMOVE";
-/// Admin: newest audit rows, `(limit)` up to 1000.
+/// Admin: newest audit rows, `(limit?, filter?)`: up to 1000 rows, optionally filtered and paged.
 pub const AUDIT_LIST: &str = "AUDIT_LIST";
+/// Admin: the event types and outcomes the audit log can contain.
+pub const AUDIT_KINDS: &str = "AUDIT_KINDS";
 
 /// Log an error emitted by the UI renderer.
 pub const LOGGER_ERROR: &str = "LOGGER_ERROR";

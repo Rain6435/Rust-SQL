@@ -2,6 +2,7 @@
 (function () {
   let csrfToken = null;
   let emulatedBanner = null;
+  let isAdmin = false;
   const $ = (id) => document.getElementById(id);
   const SYSTEM_SCHEMAS = new Set(['pg_catalog', 'information_schema', 'pg_toast', 'mysql', 'performance_schema', 'sys', 'system', 'system_schema']);
 
@@ -62,6 +63,8 @@
     csrfToken = data ? data.csrfToken : null;
     $('whoami').textContent = data ? data.username : '';
     $('logout-btn').hidden = !data;
+    isAdmin = !!(data && data.isAdmin);
+    $('admin-nav').hidden = !isAdmin;
   }
 
   function showLogin(message) {
@@ -91,7 +94,8 @@
   }
 
   async function loadServers() {
-    $('breadcrumb').textContent = 'Connections';
+    $('breadcrumb').textContent = isAdmin ? '' : 'Connections';
+    markNav('nav-connections');
     setConnectionMode(null);
     let servers;
     try { servers = await ipc('SERVERS_GET_ALL'); } catch (e) { toast(e.message, 'error'); return; }
@@ -168,6 +172,7 @@
     setConnectionMode(await connectWithHostKeyCheck(srv, db));
     const tables = await ipc('DB_LIST_TABLES', db);
     $('breadcrumb').textContent = `${srv.name} › ${db}`;
+    markNav('');
     status(`Connected to ${srv.name}`);
     const tpl = document.createElement('div');
     tpl.className = 'workspace react-tabs__tab-panel react-tabs__tab-panel--selected';
@@ -221,6 +226,19 @@
       loadMore: (cursor) => ipc('DB_EXECUTE_PAGED', db, sql, params || null, cursor),
     });
   }
+
+  function markNav(id) {
+    for (const b of document.querySelectorAll('#admin-nav button')) b.setAttribute('aria-current', String(b.id === id));
+  }
+
+  async function showAuditLog() {
+    $('breadcrumb').textContent = '';
+    markNav('nav-audit');
+    setConnectionMode(null);
+    await window.rustSqlAdmin.showAudit($('main-area'));
+  }
+  $('nav-audit').onclick = showAuditLog;
+  $('nav-connections').onclick = loadServers;
 
   /* Header controls. */
   $('logout-btn').onclick = async () => { await post('/api/logout', {}); showLogin('Signed out.'); };

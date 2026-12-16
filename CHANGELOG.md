@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   table, schema-grouped table filter, inline errors, dark and high-contrast themes, responsive
   layout, Playwright smoke test. TUI: palette from the shared tokens, focus-aware panels, typed
   and right-aligned result columns, `NO_COLOR` and 256-colour support, `h` toggles system tables.
+- **Audit log viewer (web, admins only).** Filter by event type, outcome, user, text and time range,
+  page back through history, inspect a row, export CSV. `AUDIT_LIST` accepts a filter object and
+  `beforeId` paging; new `AUDIT_KINDS` lists the event types.
 - ERD and the server-card SSL badge no longer include system catalogs / disabled SSL, and PostgreSQL
   text `EXPLAIN` plans are shown as a tree.
 

@@ -19,6 +19,8 @@ pub const RUST_SQL_WEB_TOKENS_CSS: &str = include_str!("../../web/tokens.css");
 pub const RUST_SQL_WEB_APP_CSS: &str = include_str!("../../web/app.css");
 /// Session, connection, and workspace script.
 pub const RUST_SQL_WEB_APP_JS: &str = include_str!("../../web/app.js");
+/// Administrator views (audit log).
+pub const RUST_SQL_WEB_ADMIN_JS: &str = include_str!("../../web/admin.js");
 /// Result grid script.
 pub const RUST_SQL_WEB_RESULTS_JS: &str = include_str!("../../web/results.js");
 
@@ -31,6 +33,7 @@ pub fn asset(name: &str) -> Option<(&'static str, &'static str)> {
         "tokens.css" => Some((CSS, RUST_SQL_WEB_TOKENS_CSS)),
         "app.css" => Some((CSS, RUST_SQL_WEB_APP_CSS)),
         "app.js" => Some((JS, RUST_SQL_WEB_APP_JS)),
+        "admin.js" => Some((JS, RUST_SQL_WEB_ADMIN_JS)),
         "results.js" => Some((JS, RUST_SQL_WEB_RESULTS_JS)),
         "editor.js" => Some((JS, RUST_SQL_WEB_EDITOR_JS)),
         _ => None,
@@ -43,7 +46,14 @@ mod tests {
 
     #[test]
     fn every_asset_the_page_references_is_served() {
-        for name in ["tokens.css", "app.css", "app.js", "results.js", "editor.js"] {
+        for name in [
+            "tokens.css",
+            "app.css",
+            "app.js",
+            "admin.js",
+            "results.js",
+            "editor.js",
+        ] {
             let (_, body) = asset(name).unwrap_or_else(|| panic!("{name} not embedded"));
             assert!(!body.is_empty(), "{name} is empty");
             assert!(

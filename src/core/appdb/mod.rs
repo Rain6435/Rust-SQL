@@ -6,11 +6,13 @@
 //! database passwords, session IDs, or query text.
 
 pub mod audit;
+pub mod audit_query;
 pub mod grants;
 pub mod sessions;
 pub mod users;
 
 pub use audit::{AuditActor, AuditEvent, AuditKind, AuditRecord};
+pub use audit_query::AuditFilter;
 pub use grants::Grant;
 pub use sessions::{NewSession, SessionInfo};
 pub use users::{User, MIN_PASSWORD_LEN};
