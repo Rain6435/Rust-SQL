@@ -7,6 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.3.0] - 2026-12-16
+
+### Added
+- **Local database discovery & preloading (`src/core/servers/discovery.rs`).** Probes loopback
+  ports (`127.0.0.1`) concurrently using lightweight wire-protocol handshakes to detect running
+  PostgreSQL, MySQL, MariaDB, Microsoft SQL Server, and Cassandra instances without storing
+  credentials or duplicating saved profiles.
+- **Desktop GUI, TUI, and Web UI integration.** Desktop GUI and TUI automatically discover and
+  preload running local databases on startup when no connections are saved (controlled by
+  `autoDiscoverDatabases` in Settings), and offer on-demand **Discover** / `f` / **Discover
+  local** controls (admin-only and audited via `SERVERS_DISCOVER` / `SERVERS_PRELOAD` in the
+  Web UI).
+
 ## [2.2.0] - 2026-12-16
 
 ### Changed
