@@ -218,6 +218,45 @@ impl RustSqlGuiApp {
                     st.message = Some(res);
                 }
             }
+            GuiAsyncEvent::DiscoveryFinished {
+                auto_preload,
+                discovered,
+            } => {
+                self.store.servers.is_discovering = false;
+                let unconfigured = crate::core::servers::filter_unconfigured(
+                    discovered,
+                    &self.store.servers.items,
+                );
+                if auto_preload && self.store.servers.items.is_empty() && !unconfigured.is_empty() {
+                    match self.store.preload_discovered_servers(&unconfigured) {
+                        Ok(added) if !added.is_empty() => {
+                            let n = added.len();
+                            self.store.status = format!(
+                                "Preloaded {n} running local database{}",
+                                if n == 1 { "" } else { "s" }
+                            );
+                        }
+                        Ok(_) => {}
+                        Err(e) => {
+                            self.store.status = format!("Auto-preload failed: {e}");
+                            self.store.servers.discovered = unconfigured;
+                        }
+                    }
+                } else {
+                    let count = unconfigured.len();
+                    self.store.servers.discovered = unconfigured;
+                    if !auto_preload {
+                        self.store.status = if count == 0 {
+                            "No new running local databases found".to_string()
+                        } else {
+                            format!(
+                                "Discovered {count} running local database{}",
+                                if count == 1 { "" } else { "s" }
+                            )
+                        };
+                    }
+                }
+            }
             _ => {}
         }
     }

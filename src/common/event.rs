@@ -28,6 +28,10 @@ pub const SERVERS_UPDATE: &str = "SERVERS_UPDATE";
 pub const SERVERS_ADD_OR_UPDATE: &str = "SERVERS_ADD_OR_UPDATE";
 /// Delete a configured server by its UUID.
 pub const SERVERS_REMOVE_BY_ID: &str = "SERVERS_REMOVE_BY_ID";
+/// Admin: probe loopback ports for already-running database servers not yet configured.
+pub const SERVERS_DISCOVER: &str = "SERVERS_DISCOVER";
+/// Admin: preload discovered (or all newly discovered) running local database servers.
+pub const SERVERS_PRELOAD: &str = "SERVERS_PRELOAD";
 
 /// Admin: list web accounts.
 pub const USERS_LIST: &str = "USERS_LIST";

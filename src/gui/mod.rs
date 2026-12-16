@@ -213,6 +213,10 @@ pub struct RustSqlGuiApp {
     pub catalog_by_db: HashMap<String, Vec<crate::core::catalog::CatalogObject>>,
     /// Interactive pan/zoom ERD canvas state.
     pub erd_canvas: erd_canvas::ErdCanvasState,
+    /// Whether initial startup local database discovery has been triggered.
+    pub startup_discovery_done: bool,
+    /// Whether the user dismissed the detected local databases banner this session.
+    pub discovery_banner_dismissed: bool,
 }
 
 pub use app_shell::run_native_gui;

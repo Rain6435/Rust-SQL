@@ -56,6 +56,7 @@ When an unknown or >180-day SSH bastion key blocks `DB_CONNECT`, `ok` is `false`
 | `SERVERS_GET_ALL` | Authenticated | Returns only connections the user has a grant for (admins see all) |
 | `CONFIG_PREPARE`, `CONFIG_SAVE`, `CONFIG_SAVE_SETTINS` | **Admin only** | Persists settings only; rejects server/key tampering |
 | `SERVERS_ADD`, `SERVERS_UPDATE`, `SERVERS_ADD_OR_UPDATE`, `SERVERS_REMOVE_BY_ID` | **Admin only** | Validates & encrypts secrets server-side; audits changes |
+| `SERVERS_DISCOVER`, `SERVERS_PRELOAD` | **Admin only** | Probes loopback database ports (`SERVERS_DISCOVER`) and preloads unconfigured instances (`SERVERS_PRELOAD`), auditing added connections |
 
 ### Connections, Metadata, Queries & Import
 

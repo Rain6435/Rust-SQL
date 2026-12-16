@@ -90,7 +90,7 @@ impl TuiApp {
         f.render_widget(list, area);
 
         let shortcuts = Paragraph::new(self.theme.key_hints(
-            " [Enter] Connect  [a] Add Server  [e] Edit Server  [d] Remove Server  [q] Quit",
+            " [Enter] Connect  [a] Add  [f] Discover Local  [e] Edit  [d] Remove  [q] Quit",
         ));
         f.render_widget(shortcuts, footer);
     }

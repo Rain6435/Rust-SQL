@@ -138,6 +138,7 @@ pub fn get_full_sync(force_clean_cache: bool) -> Result<Config, String> {
             .result_page_size
             .filter(|n| *n > 0)
             .unwrap_or_else(crate::common::types::default_result_page_size),
+        auto_discover_databases: app_config.base.auto_discover_databases.unwrap_or(true),
         connections_as_list: app_config.base.connections_as_list.unwrap_or(false),
         custom_font: app_config
             .base

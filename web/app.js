@@ -128,14 +128,31 @@
     try { servers = await ipc('SERVERS_GET_ALL'); } catch (e) { toast(e.message, 'error'); return; }
     const page = el('div', { class: 'page' });
     const list = el('div', { id: 'server-list', class: 'server-list' });
+    const discoverBox = el('div', { id: 'discover-box', class: 'discover-box', hidden: '' });
     const head = el('div', { class: 'toolbar' });
     head.append(el('h1', {}, 'Connections'), el('span', { class: 'spacer' }));
     if (isAdmin) {
+      const discover = el('button', { type: 'button', 'data-testid': 'discover-connections' }, 'Discover local');
+      discover.onclick = async () => {
+        discover.disabled = true; discover.textContent = 'Scanning…';
+        try {
+          const res = await ipc('SERVERS_DISCOVER');
+          const found = res.discovered || [];
+          if (!found.length) {
+            discoverBox.hidden = true;
+            discoverBox.replaceChildren();
+            toast('No new running local databases found', '');
+          } else {
+            renderDiscovered(discoverBox, found);
+          }
+        } catch (e) { toast(e.message, 'error'); }
+        discover.disabled = false; discover.textContent = 'Discover local';
+      };
       const add = el('button', { type: 'button', class: 'primary', 'data-testid': 'add-connection' }, 'Add connection');
       add.onclick = () => window.rustSqlAdmin.openServerForm(null, loadServers);
-      head.appendChild(add);
+      head.append(discover, add);
     }
-    page.append(head, list);
+    page.append(head, discoverBox, list);
     $('main-area').replaceChildren(page);
     if (!servers.length) list.appendChild(el('div', { class: 'empty' }, 'No saved connections have been shared with you.'));
     for (const srv of servers) {
@@ -159,6 +176,47 @@
       };
       list.appendChild(card);
     }
+  }
+
+  function renderDiscovered(box, found) {
+    const header = el('div', { class: 'toolbar' });
+    header.append(
+      el('strong', {}, `${found.length} running local database${found.length === 1 ? '' : 's'} detected`),
+      el('span', { class: 'spacer' }),
+    );
+    if (found.length > 1) {
+      const allBtn = el('button', { type: 'button', class: 'primary', 'data-testid': 'preload-all' }, 'Preload all');
+      allBtn.onclick = async () => {
+        allBtn.disabled = true;
+        try {
+          const r = await ipc('SERVERS_PRELOAD', found);
+          toast(`Preloaded ${(r.added || []).length} connection(s)`, 'ok');
+          loadServers();
+        } catch (e) { toast(e.message, 'error'); allBtn.disabled = false; }
+      };
+      header.appendChild(allBtn);
+    }
+    const dismiss = el('button', { type: 'button', class: 'ghost' }, 'Dismiss');
+    dismiss.onclick = () => { box.hidden = true; box.replaceChildren(); };
+    header.appendChild(dismiss);
+    const items = el('div', { class: 'discover-items' });
+    for (const item of found) {
+      const row = el('div', { class: 'discover-item' });
+      const label = `${item.name} (${item.host}:${item.port}${item.version ? ', ' + item.version : ''})`;
+      const addBtn = el('button', { type: 'button', 'data-testid': 'preload-one' }, 'Add');
+      addBtn.onclick = async () => {
+        addBtn.disabled = true;
+        try {
+          await ipc('SERVERS_PRELOAD', [item]);
+          toast(`Added ${item.name}`, 'ok');
+          loadServers();
+        } catch (e) { toast(e.message, 'error'); addBtn.disabled = false; }
+      };
+      row.append(el('span', { class: 'engine-badge' }, item.client), el('span', { class: 'meta' }, label), addBtn);
+      items.appendChild(row);
+    }
+    box.replaceChildren(header, items);
+    box.hidden = false;
   }
 
   // An unknown or 180-day-old SSH bastion key must be approved by the user before connecting.

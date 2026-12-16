@@ -3,7 +3,7 @@
 
 use crate::adapters::{DatabaseFacade, CLIENTS};
 use crate::common::types::{ConnectionMode, Password, Server, EMULATED_BANNER};
-use crate::core::servers;
+use crate::core::servers::{self, discover_local_databases};
 use crate::core::updater::{check_for_updates, perform_self_update, ReleaseInfo};
 use crate::gui::async_ops::GuiAsyncEvent;
 use crate::gui::RustSqlGuiApp;
@@ -238,6 +238,26 @@ impl RustSqlGuiApp {
         let rt = self.rt.clone();
         self.async_ops.spawn_event(&rt, async move {
             GuiAsyncEvent::SelfUpdateFinished(perform_self_update(&info).await)
+        });
+    }
+
+    /// Spawns a non-blocking localhost probe for running database servers.
+    pub(crate) fn spawn_discover_databases(&mut self, auto_preload: bool) {
+        if self.store.servers.is_discovering {
+            return;
+        }
+        self.store.servers.is_discovering = true;
+        if !auto_preload {
+            self.discovery_banner_dismissed = false;
+            self.store.status = "Scanning for running local databases...".to_string();
+        }
+        let rt = self.rt.clone();
+        self.async_ops.spawn_event(&rt, async move {
+            let discovered = discover_local_databases().await;
+            GuiAsyncEvent::DiscoveryFinished {
+                auto_preload,
+                discovered,
+            }
         });
     }
 }

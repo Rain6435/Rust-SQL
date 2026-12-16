@@ -1,7 +1,12 @@
 //! Server connection profile CRUD operations and unique name generation.
 
+pub mod discovery;
 pub mod secrets;
 
+pub use discovery::{
+    default_targets, discover_at, discover_local_databases, filter_unconfigured, preload_servers,
+    DiscoveredDatabase, DiscoveryEngine, DiscoveryTarget,
+};
 pub use secrets::{decrypt_secrets, encrypt_secrets, has_plaintext_secrets};
 
 use crate::common::types::{Server, ServerResult};

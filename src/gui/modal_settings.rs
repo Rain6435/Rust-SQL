@@ -59,6 +59,13 @@ impl RustSqlGuiApp {
                                         "Reduce motion",
                                     );
                                 });
+                                ui.checkbox(
+                                    &mut self.settings_draft.auto_discover_databases,
+                                    "Auto-discover running local databases on startup",
+                                )
+                                .on_hover_text(
+                                    "Probes localhost ports to preload already-running databases",
+                                );
                                 ui.horizontal(|ui| {
                                     ui.label("Font:");
                                     const FONT_PRESETS: &[&str] = &[

@@ -24,7 +24,7 @@ Rust-SQL --tui --read-only
 
 The TUI moves cleanly across five routes (`src/tui/`):
 
-1. **Server List (`TuiRoute::ServerList`):** Browse saved server profiles, add (<kbd>a</kbd>), edit (<kbd>e</kbd>), delete (<kbd>d</kbd> / <kbd>Delete</kbd>), or connect (<kbd>Enter</kbd>).
+1. **Server List (`TuiRoute::ServerList`):** Browse saved server profiles, add (<kbd>a</kbd>), discover and preload running local databases (<kbd>f</kbd>; also auto-preloaded on startup when no servers are saved), edit (<kbd>e</kbd>), delete (<kbd>d</kbd> / <kbd>Delete</kbd>), or connect (<kbd>Enter</kbd>).
 2. **Server Form (`TuiRoute::ServerSave`):** Tabbed 7-field form (`Name`, `Client`, `Host`, `Port`, `User`, `Password`, `Database`) with <kbd>Tab</kbd>/<kbd>↑</kbd>/<kbd>↓</kbd> navigation and <kbd>Enter</kbd> to save encrypted via the active `KeyProvider`.
 3. **Host Key Prompt Overlay:** When connecting through an SSH bastion whose SHA-256 fingerprint is unknown or past its 180-day confirmation window, a modal overlay prompts you to verify and approve (<kbd>y</kbd>) or reject (<kbd>n</kbd>/<kbd>Esc</kbd>).
 4. **Database Switcher (`TuiRoute::DatabaseList`):** Press <kbd>c</kbd> from `TableList` to list and switch databases on the connected server.

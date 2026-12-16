@@ -46,6 +46,8 @@ pub struct SettingsFormDraft {
     pub persist_query_history: bool,
     /// Rows fetched per result page.
     pub result_page_size: String,
+    /// Automatically discover and preload running local databases on startup.
+    pub auto_discover_databases: bool,
 }
 
 impl SettingsFormDraft {
@@ -74,6 +76,7 @@ impl SettingsFormDraft {
             history_store_bound_values: cfg.history_store_bound_values,
             persist_query_history: cfg.persist_query_history,
             result_page_size: cfg.result_page_size.to_string(),
+            auto_discover_databases: cfg.auto_discover_databases,
         }
     }
 
@@ -121,6 +124,7 @@ impl SettingsFormDraft {
                 .parse::<u32>()
                 .ok()
                 .filter(|n| *n > 0),
+            auto_discover_databases: Some(self.auto_discover_databases),
         }
     }
 }

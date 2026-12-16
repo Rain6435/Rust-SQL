@@ -4,6 +4,7 @@
 use crate::common::types::{
     Config, ConnectionMode, DbTable, DbView, HostKeyChallenge, Server, ValidationErrors,
 };
+use crate::core::servers::DiscoveredDatabase;
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -39,6 +40,12 @@ pub struct ServerState {
     pub items: Vec<Server>,
     /// Decrypted server currently being edited in the modal.
     pub editing_server: Option<Server>,
+    /// Whether local database discovery is currently running.
+    #[serde(default)]
+    pub is_discovering: bool,
+    /// Running local databases detected and not yet saved.
+    #[serde(default)]
+    pub discovered: Vec<DiscoveredDatabase>,
 }
 
 /// State slice tracking active database connections and connection testing.

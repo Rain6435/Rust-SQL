@@ -12,6 +12,7 @@ use crate::common::types::{
 use crate::core::errors::DbCoreError;
 use crate::core::history::HistoryPolicy;
 use crate::core::paging::PageCursor;
+use crate::core::servers::DiscoveredDatabase;
 use crate::core::updater::UpdateCheckResult;
 use crate::state::{DbObjectType, ScriptActionType, TabPage};
 use eframe::egui;
@@ -185,6 +186,13 @@ pub enum GuiAsyncEvent {
     },
     /// Completed row import operation for the Import modal.
     ImportFinished(Result<String, String>),
+    /// Completed background loopback database discovery scan.
+    DiscoveryFinished {
+        /// Whether detected databases should be auto-preloaded when no servers are saved yet.
+        auto_preload: bool,
+        /// Verified running local databases.
+        discovered: Vec<DiscoveredDatabase>,
+    },
 }
 
 /// Shared non-blocking async state owned by [`crate::gui::RustSqlGuiApp`].

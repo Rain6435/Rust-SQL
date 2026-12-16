@@ -96,6 +96,9 @@ pub struct BaseConfig {
     /// Rows fetched per page of query results (more are fetched on demand).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub result_page_size: Option<u32>,
+    /// Automatically discover and preload running local databases when no servers are saved.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub auto_discover_databases: Option<bool>,
 }
 
 /// On-disk schema of `rust-sql.json`, containing the server list and optional user preferences.
@@ -124,6 +127,10 @@ pub struct ConfigFile {
 /// Default number of rows fetched per result page.
 pub fn default_result_page_size() -> u32 {
     crate::adapters::DEFAULT_LIMIT
+}
+
+fn default_true() -> bool {
+    true
 }
 
 /// Repository metadata attached to the runtime configuration.
@@ -174,6 +181,9 @@ pub struct Config {
     /// Rows fetched per page of query results.
     #[serde(default = "default_result_page_size")]
     pub result_page_size: u32,
+    /// Whether running local databases are automatically discovered on startup.
+    #[serde(default = "default_true")]
+    pub auto_discover_databases: bool,
     /// Whether servers are displayed in list mode.
     pub connections_as_list: bool,
     /// Active custom font family.
@@ -221,6 +231,7 @@ impl Default for Config {
             history_store_bound_values: false,
             persist_query_history: false,
             result_page_size: default_result_page_size(),
+            auto_discover_databases: true,
             connections_as_list: false,
             custom_font: "Lato".to_string(),
             name: "Rust-SQL".to_string(),

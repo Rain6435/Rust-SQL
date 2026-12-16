@@ -1,6 +1,7 @@
 //! Configuration and server CRUD actions on [`AppStore`].
 
 use crate::common::types::{BaseConfig, Server, ValidationErrors};
+use crate::core::servers::DiscoveredDatabase;
 use crate::core::{config, servers};
 use crate::state::{AppStore, ConnectionState};
 
@@ -158,5 +159,19 @@ impl AppStore {
         self.servers.is_editing = false;
         let _ = self.load_config();
         Ok(())
+    }
+
+    /// Saves `discovered` local databases that are not yet configured and refreshes `self.servers`.
+    pub fn preload_discovered_servers(
+        &mut self,
+        discovered: &[DiscoveredDatabase],
+    ) -> Result<Vec<Server>, String> {
+        let added = servers::preload_servers(discovered, self.key_provider())?;
+        if !added.is_empty() {
+            let _ = self.load_config();
+        }
+        self.servers.discovered =
+            servers::filter_unconfigured(self.servers.discovered.clone(), &self.servers.items);
+        Ok(added)
     }
 }

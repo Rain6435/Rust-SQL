@@ -13,6 +13,21 @@ impl RustSqlGuiApp {
     pub(crate) fn render_server_management(&mut self, ui: &mut egui::Ui) {
         let theme = self.current_theme();
 
+        if !self.startup_discovery_done {
+            self.startup_discovery_done = true;
+            let auto_discover = self
+                .store
+                .config
+                .data
+                .as_ref()
+                .map(|c| c.auto_discover_databases)
+                .unwrap_or(true);
+            if auto_discover {
+                let auto_preload = self.store.servers.items.is_empty();
+                self.spawn_discover_databases(auto_preload);
+            }
+        }
+
         let as_list = self
             .store
             .config
@@ -56,6 +71,21 @@ impl RustSqlGuiApp {
                         if icon_primary_button(ui, &theme, IconKind::Plus, "Add Server").clicked() {
                             let _ = self.store.start_editing_server(None);
                             self.server_draft = ServerFormDraft::from_server(None);
+                        }
+                        let scan_label = if self.store.servers.is_discovering {
+                            "Scanning..."
+                        } else {
+                            "Discover"
+                        };
+                        if ui
+                            .add_enabled_ui(!self.store.servers.is_discovering, |ui| {
+                                icon_subtle_button(ui, &theme, IconKind::Refresh, scan_label)
+                                    .on_hover_text("Scan localhost for already-running databases")
+                            })
+                            .inner
+                            .clicked()
+                        {
+                            self.spawn_discover_databases(false);
                         }
                         if icon_subtle_button(ui, &theme, IconKind::Settings, "Settings").clicked()
                         {
@@ -105,6 +135,11 @@ impl RustSqlGuiApp {
             ui.add_space(10.0);
         }
 
+        if !self.discovery_banner_dismissed && !self.store.servers.discovered.is_empty() {
+            self.render_discovered_banner(ui, &theme);
+            ui.add_space(10.0);
+        }
+
         // Escaped-pattern case-insensitive match is a plain substring test; lowercase the needle once.
         let needle = self.server_filter.trim().to_lowercase();
         let filtered_servers: Vec<Server> = self
@@ -124,8 +159,12 @@ impl RustSqlGuiApp {
 
         if filtered_servers.is_empty() {
             ui.centered_and_justified(|ui| {
-                let msg = if self.store.servers.items.is_empty() {
-                    "No saved connections yet. Click '+ Add Server' to create one."
+                let msg = if self.store.servers.is_discovering
+                    && self.store.servers.items.is_empty()
+                {
+                    "Scanning localhost for running databases..."
+                } else if self.store.servers.items.is_empty() {
+                    "No saved connections yet. Click '+ Add Server' or 'Discover' to get started."
                 } else {
                     "No matching servers found."
                 };
@@ -155,6 +194,21 @@ impl RustSqlGuiApp {
 
     fn render_server_card_or_row(&mut self, ui: &mut egui::Ui, srv: &Server, is_row: bool) {
         let theme = self.current_theme();
+
+        if !self.startup_discovery_done {
+            self.startup_discovery_done = true;
+            let auto_discover = self
+                .store
+                .config
+                .data
+                .as_ref()
+                .map(|c| c.auto_discover_databases)
+                .unwrap_or(true);
+            if auto_discover {
+                let auto_preload = self.store.servers.items.is_empty();
+                self.spawn_discover_databases(auto_preload);
+            }
+        }
         let dialect_color = theme.dialect_color(&srv.client);
         let addr = if let Some(ref h) = srv.host {
             format!("{}:{}", h, srv.port.unwrap_or(0))
@@ -247,5 +301,91 @@ impl RustSqlGuiApp {
                 });
             }
         });
+    }
+
+    fn render_discovered_banner(&mut self, ui: &mut egui::Ui, theme: &crate::gui::theme::AppTheme) {
+        let discovered = self.store.servers.discovered.clone();
+        egui::Frame::new()
+            .fill(theme.accent_primary.gamma_multiply(0.08))
+            .stroke(Stroke::new(1.0, theme.accent_primary.gamma_multiply(0.45)))
+            .corner_radius(CornerRadius::same(6))
+            .inner_margin(Margin::symmetric(12, 8))
+            .show(ui, |ui| {
+                ui.horizontal(|ui| {
+                    paint_icon_ui(ui, IconKind::Database, 14.0, theme.accent_primary);
+                    ui.label(
+                        RichText::new(format!(
+                            "{} running local database{} detected",
+                            discovered.len(),
+                            if discovered.len() == 1 { "" } else { "s" }
+                        ))
+                        .strong()
+                        .color(theme.text_primary),
+                    );
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if ui.small_button("Dismiss").clicked() {
+                            self.discovery_banner_dismissed = true;
+                        }
+                        if discovered.len() > 1
+                            && icon_primary_button(ui, theme, IconKind::Plus, "Preload All")
+                                .clicked()
+                        {
+                            match self.store.preload_discovered_servers(&discovered) {
+                                Ok(added) => {
+                                    self.store.status =
+                                        format!("Preloaded {} local database(s)", added.len());
+                                }
+                                Err(e) => self.store.connections.error = Some(e),
+                            }
+                        }
+                    });
+                });
+                ui.add_space(6.0);
+                ui.horizontal_wrapped(|ui| {
+                    ui.spacing_mut().item_spacing = egui::vec2(8.0, 6.0);
+                    for item in &discovered {
+                        let version_suffix = item
+                            .version
+                            .as_deref()
+                            .map(|v| format!(" ({v})"))
+                            .unwrap_or_default();
+                        let label = format!(
+                            "{}  {}:{}{}",
+                            item.name, item.host, item.port, version_suffix
+                        );
+                        egui::Frame::new()
+                            .fill(theme.bg_surface)
+                            .stroke(Stroke::new(1.0, theme.border_hairline))
+                            .corner_radius(CornerRadius::same(4))
+                            .inner_margin(Margin::symmetric(8, 4))
+                            .show(ui, |ui| {
+                                ui.horizontal(|ui| {
+                                    crate::gui::icons::engine_logo_ui(
+                                        ui,
+                                        &item.client,
+                                        14.0,
+                                        theme,
+                                    );
+                                    ui.label(
+                                        RichText::new(&label).small().color(theme.text_primary),
+                                    );
+                                    if icon_subtle_button(ui, theme, IconKind::Plus, "Add")
+                                        .clicked()
+                                    {
+                                        match self
+                                            .store
+                                            .preload_discovered_servers(std::slice::from_ref(item))
+                                        {
+                                            Ok(_) => {
+                                                self.store.status = format!("Added {}", item.name);
+                                            }
+                                            Err(e) => self.store.connections.error = Some(e),
+                                        }
+                                    }
+                                });
+                            });
+                    }
+                });
+            });
     }
 }

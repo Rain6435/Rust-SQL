@@ -25,6 +25,7 @@ use crossterm::{
 use ratatui::{backend::CrosstermBackend, Terminal};
 use std::io;
 use std::time::Duration;
+use tokio::runtime::Runtime;
 
 /// Active screen route in the TUI application.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -133,6 +134,32 @@ impl TuiApp {
             show_system_tables: false,
         }
     }
+
+    /// Probes localhost for running database servers and preloads any not yet saved.
+    pub fn discover_and_preload_local(&mut self, rt: &Runtime) {
+        let found = rt.block_on(crate::core::servers::discover_local_databases());
+        let unconfigured =
+            crate::core::servers::filter_unconfigured(found, &self.store.servers.items);
+        if unconfigured.is_empty() {
+            self.store.status = "No new running local databases found".to_string();
+            return;
+        }
+        match self.store.preload_discovered_servers(&unconfigured) {
+            Ok(added) if !added.is_empty() => {
+                let n = added.len();
+                self.store.status = format!(
+                    "Preloaded {n} running local database{}",
+                    if n == 1 { "" } else { "s" }
+                );
+            }
+            Ok(_) => {
+                self.store.status = "No new running local databases found".to_string();
+            }
+            Err(e) => {
+                self.store.status = format!("Discovery failed: {e}");
+            }
+        }
+    }
 }
 
 /// Enters alternate-screen raw mode and runs the interactive [`TuiApp`] event loop.
@@ -152,6 +179,16 @@ pub fn run_tui(read_only: bool) -> Result<(), String> {
 
     let mut app = TuiApp::new();
     app.store.read_only_mode = read_only;
+    let auto_discover = app
+        .store
+        .config
+        .data
+        .as_ref()
+        .map(|c| c.auto_discover_databases)
+        .unwrap_or(true);
+    if auto_discover && app.store.servers.items.is_empty() {
+        app.discover_and_preload_local(&rt);
+    }
 
     loop {
         terminal

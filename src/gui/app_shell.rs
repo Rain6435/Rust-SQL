@@ -77,6 +77,8 @@ impl RustSqlGuiApp {
             hide_system_schemas: true,
             catalog_by_db: HashMap::new(),
             erd_canvas: erd_canvas::ErdCanvasState::default(),
+            startup_discovery_done: false,
+            discovery_banner_dismissed: false,
         }
     }
 

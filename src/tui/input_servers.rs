@@ -48,6 +48,9 @@ impl TuiApp {
                 self.form_field_idx = 0;
                 self.route = TuiRoute::ServerSave(None);
             }
+            KeyCode::Char('f') => {
+                self.discover_and_preload_local(rt);
+            }
             KeyCode::Char('e') => {
                 if let Some(srv) = self
                     .store

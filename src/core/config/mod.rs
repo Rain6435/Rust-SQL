@@ -210,6 +210,9 @@ pub fn save_settings_sync(settings: &BaseConfig) -> Result<(), String> {
     if settings.result_page_size.is_some() {
         full.base.result_page_size = settings.result_page_size;
     }
+    if settings.auto_discover_databases.is_some() {
+        full.base.auto_discover_databases = settings.auto_discover_databases;
+    }
     save_sync(&full)
 }
 
