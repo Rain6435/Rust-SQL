@@ -18,6 +18,7 @@ pub mod ipc_db_paging;
 pub mod ipc_db_queries;
 pub mod ipc_db_readonly;
 pub mod ipc_policy;
+pub mod ipc_servers_discovery;
 pub mod ipc_servers_test;
 pub mod ipc_ssh_host_keys;
 pub mod oidc_client;
@@ -147,6 +148,9 @@ pub async fn dispatch_ipc_event(ctx: &IpcCtx<'_>, req: IpcRequest) -> IpcRespons
         return resp;
     }
     if let Some(resp) = ipc_servers_test::handle_servers_test(ctx, event, args).await {
+        return resp;
+    }
+    if let Some(resp) = ipc_servers_discovery::handle_servers_discovery(ctx, event, args).await {
         return resp;
     }
     if let Some(resp) = ipc_config_servers::handle_config_servers_ipc(ctx, event, args).await {

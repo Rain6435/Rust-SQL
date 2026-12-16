@@ -62,6 +62,8 @@ pub mod query_results_header;
 pub mod query_results_table;
 pub mod query_results_toolbar;
 pub mod result_flash;
+pub mod server_cards;
+pub mod server_discovery;
 pub mod server_draft;
 pub mod server_draft_convert;
 pub mod server_management;

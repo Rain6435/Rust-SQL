@@ -3,7 +3,8 @@
 use super::*;
 use crate::core::config::{set_config_path_override, TEST_CONFIG_LOCK};
 use crate::core::keys::InMemoryKeyProvider;
-use tokio::net::TcpListener;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
 
 async fn spawn_mock<F, Fut>(handler: F) -> u32
 where
