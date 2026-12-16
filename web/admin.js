@@ -124,5 +124,5 @@
     await load(true);
   }
 
-  window.rustSqlAdmin = { showAudit };
+  window.rustSqlAdmin = Object.assign(window.rustSqlAdmin || {}, { showAudit });
 })();

@@ -21,6 +21,8 @@ pub const RUST_SQL_WEB_APP_CSS: &str = include_str!("../../web/app.css");
 pub const RUST_SQL_WEB_APP_JS: &str = include_str!("../../web/app.js");
 /// Administrator views (audit log).
 pub const RUST_SQL_WEB_ADMIN_JS: &str = include_str!("../../web/admin.js");
+/// Administrator views (users, grants, sessions).
+pub const RUST_SQL_WEB_ADMIN_USERS_JS: &str = include_str!("../../web/admin_users.js");
 /// Result grid script.
 pub const RUST_SQL_WEB_RESULTS_JS: &str = include_str!("../../web/results.js");
 
@@ -34,6 +36,7 @@ pub fn asset(name: &str) -> Option<(&'static str, &'static str)> {
         "app.css" => Some((CSS, RUST_SQL_WEB_APP_CSS)),
         "app.js" => Some((JS, RUST_SQL_WEB_APP_JS)),
         "admin.js" => Some((JS, RUST_SQL_WEB_ADMIN_JS)),
+        "admin_users.js" => Some((JS, RUST_SQL_WEB_ADMIN_USERS_JS)),
         "results.js" => Some((JS, RUST_SQL_WEB_RESULTS_JS)),
         "editor.js" => Some((JS, RUST_SQL_WEB_EDITOR_JS)),
         _ => None,
@@ -51,6 +54,7 @@ mod tests {
             "app.css",
             "app.js",
             "admin.js",
+            "admin_users.js",
             "results.js",
             "editor.js",
         ] {

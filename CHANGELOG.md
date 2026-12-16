@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   table, schema-grouped table filter, inline errors, dark and high-contrast themes, responsive
   layout, Playwright smoke test. TUI: palette from the shared tokens, focus-aware panels, typed
   and right-aligned result columns, `NO_COLOR` and 256-colour support, `h` toggles system tables.
+- **Users & access (web, admins only).** Create, promote/demote and delete accounts, set passwords
+  (with a generator), end a user's sessions, and manage connection grants per user or in an
+  access matrix. Dialogs clear their contents on close.
 - **Audit log viewer (web, admins only).** Filter by event type, outcome, user, text and time range,
   page back through history, inspect a row, export CSV. `AUDIT_LIST` accepts a filter object and
   `beforeId` paging; new `AUDIT_KINDS` lists the event types.

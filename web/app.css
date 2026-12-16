@@ -161,3 +161,38 @@ dialog .body > table { inline-size: 100%; }
 dl.detail { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-2) var(--space-4); margin: 0; }
 dl.detail dt { color: var(--text-muted); }
 dl.detail dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12.5px; }
+
+/* Users & access */
+.toolbar h1 { margin: 0; }
+.page h2 { font-size: 14px; margin: var(--space-6) 0 var(--space-3); }
+.inline { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
+.inline input { flex: 1 1 200px; min-inline-size: 0; }
+.hint { color: var(--text-muted); font-size: 12px; }
+fieldset.group { border: 1px solid var(--border-hairline); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4) var(--space-4); margin: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+fieldset.group legend { padding: 0 var(--space-3); font-weight: 600; }
+fieldset.danger { border-color: var(--err); }
+fieldset.danger legend { color: var(--err); }
+button.danger-btn:not(:disabled) { background: var(--err); border-color: var(--err); color: var(--bg-surface); font-weight: 600; }
+dialog:has(fieldset) { inline-size: min(640px, calc(100vw - 32px)); }
+.grid.matrix th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--bg-header); }
+.grid.matrix thead th:first-child { z-index: 3; background: var(--grid-header-bg); }
+.grid td.center { text-align: center; }
+.pill:not(.ok):not(.bad) { color: var(--text-muted); }
+
+/* Users & access */
+.toolbar h1 { margin: 0; }
+.page h2 { font-size: 14px; margin: var(--space-6) 0 var(--space-3); }
+.inline { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
+.inline input { flex: 1 1 200px; min-inline-size: 0; }
+.hint { color: var(--text-muted); font-size: 12px; }
+fieldset.group { border: 1px solid var(--border-hairline); border-radius: var(--radius-lg); padding: var(--space-3) var(--space-4) var(--space-4); margin: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+fieldset.group legend { padding: 0 var(--space-3); font-weight: 600; }
+fieldset.danger { border-color: var(--err); }
+fieldset.danger legend { color: var(--err); }
+button.danger-btn:not(:disabled) { background: var(--err); border-color: var(--err); color: var(--bg-surface); font-weight: 600; }
+dialog:has(fieldset) { inline-size: min(640px, calc(100vw - 32px)); }
+.grid.matrix th:first-child { position: sticky; inset-inline-start: 0; z-index: 1; background: var(--bg-header); }
+.grid.matrix thead th:first-child { z-index: 3; background: var(--grid-header-bg); }
+.grid td.center { text-align: center; }
+.pill:not(.ok):not(.bad) { color: var(--text-muted); }
+.page .table-wrapper { flex: none; min-block-size: 0; }

@@ -237,6 +237,13 @@
     setConnectionMode(null);
     await window.rustSqlAdmin.showAudit($('main-area'));
   }
+  async function showUsers() {
+    $('breadcrumb').textContent = '';
+    markNav('nav-users');
+    setConnectionMode(null);
+    await window.rustSqlAdmin.showUsers($('main-area'), $('whoami').textContent);
+  }
+  $('nav-users').onclick = showUsers;
   $('nav-audit').onclick = showAuditLog;
   $('nav-connections').onclick = loadServers;
 
