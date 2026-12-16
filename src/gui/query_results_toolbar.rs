@@ -3,7 +3,8 @@
 use crate::common::types::QueryRowResult;
 use crate::core::result_ops::compute_column_stats;
 use crate::gui::icons::{icon_only_button, icon_subtle_button, paint_icon_ui, IconKind};
-use crate::gui::theme::{badge_pill, subtle_button};
+use crate::gui::result_flash::{badge_pill_flash, flash_strength};
+use crate::gui::theme::subtle_button;
 use crate::gui::theme_tokens::Radius;
 use crate::gui::RustSqlGuiApp;
 use crate::state::QueryTab;
@@ -40,7 +41,13 @@ impl RustSqlGuiApp {
             .inner_margin(Margin::symmetric(8, 4))
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    badge_pill(ui, &count_badge, theme.accent_secondary);
+                    let flash = flash_strength(
+                        ui.ctx(),
+                        &theme,
+                        query_tab.id ^ ((idx as u64) << 56),
+                        res as *const QueryRowResult as usize,
+                    );
+                    badge_pill_flash(ui, &count_badge, theme.accent_secondary, flash);
                     ui.label(
                         RichText::new(format!("{secs:.3}s"))
                             .monospace()

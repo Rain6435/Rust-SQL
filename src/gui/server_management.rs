@@ -2,8 +2,7 @@
 
 use crate::common::types::Server;
 use crate::gui::icons::{
-    icon_only_button, icon_primary_button, icon_primary_button_wide, icon_subtle_button,
-    paint_icon_ui, IconKind,
+    icon_only_button, icon_primary_button, icon_subtle_button, paint_icon_ui, IconKind,
 };
 use crate::gui::theme::{badge_pill, card_frame};
 use crate::gui::{RustSqlGuiApp, ServerFormDraft, SettingsFormDraft};
@@ -195,9 +194,7 @@ impl RustSqlGuiApp {
                         badge_pill(ui, "SSL", theme.semantic_ok);
                     }
                     ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                        if icon_primary_button(ui, &theme, IconKind::Play, "Connect").clicked() {
-                            self.connect_to_server(&srv.id, None, None);
-                        }
+                        self.connect_button(ui, &theme, &srv.id, None);
                         if icon_subtle_button(ui, &theme, IconKind::Edit, "Edit").clicked() {
                             let _ = self.store.start_editing_server(Some(&srv.id));
                             let editing = self.store.servers.editing_server.clone();
@@ -245,18 +242,8 @@ impl RustSqlGuiApp {
                             .color(theme.text_muted),
                     );
                     ui.add_space(10.0);
-                    if icon_primary_button_wide(
-                        ui,
-                        &theme,
-                        IconKind::Play,
-                        "Connect",
-                        ui.available_width(),
-                        28.0,
-                    )
-                    .clicked()
-                    {
-                        self.connect_to_server(&srv.id, None, None);
-                    }
+                    let width = ui.available_width();
+                    self.connect_button(ui, &theme, &srv.id, Some(width));
                 });
             }
         });
