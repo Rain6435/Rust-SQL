@@ -12,7 +12,7 @@ impl RustSqlGuiApp {
             return;
         };
         let theme = self.current_theme();
-        egui::Window::new("Verify SSH Host Key")
+        crate::gui::modal_window::modal_window(ctx, "Verify SSH Host Key")
             .collapsible(false)
             .resizable(false)
             .default_width(540.0)
@@ -77,7 +77,7 @@ impl RustSqlGuiApp {
         };
         let mut open = true;
         let mut delete: Option<(String, u32)> = None;
-        egui::Window::new("Trusted SSH Host Keys")
+        crate::gui::modal_window::modal_window(ctx, "Trusted SSH Host Keys")
             .open(&mut open)
             .resizable(true)
             .default_width(640.0)

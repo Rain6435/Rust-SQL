@@ -2,7 +2,7 @@
 
 use crate::core::schema_diff::generate_migration_sql;
 use crate::gui::icons::{icon_primary_button, IconKind};
-use crate::gui::theme::subtle_button;
+use crate::gui::theme::{modal_section, subtle_button};
 use crate::gui::RustSqlGuiApp;
 use eframe::egui::{self, RichText};
 
@@ -23,41 +23,34 @@ impl RustSqlGuiApp {
                 .map(|d| d.name.clone())
                 .collect();
 
-            egui::Window::new("Schema Diff & Migration Generator")
+            crate::gui::modal_window::modal_window(ctx, "Schema Diff & Migration Generator")
                 .open(&mut open)
                 .default_width(600.0)
                 .show(ctx, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label("Source DB:");
-                        egui::ComboBox::from_id_salt("diff_src_db")
-                            .selected_text(&self.schema_tools.diff_source_db)
-                            .show_ui(ui, |ui| {
-                                for db in &dbs {
-                                    ui.selectable_value(
-                                        &mut self.schema_tools.diff_source_db,
-                                        db.clone(),
-                                        db,
-                                    );
-                                }
-                            });
-                        ui.label("Target DB:");
-                        egui::ComboBox::from_id_salt("diff_tgt_db")
-                            .selected_text(&self.schema_tools.diff_target_db)
-                            .show_ui(ui, |ui| {
-                                for db in &dbs {
-                                    ui.selectable_value(
-                                        &mut self.schema_tools.diff_target_db,
-                                        db.clone(),
-                                        db,
-                                    );
-                                }
-                            });
-                        if ui.add(subtle_button(&theme, "Compare")).clicked() {
-                            run_diff = true;
-                        }
+                    modal_section(ui, &theme, IconKind::Diagram, "Compare Schemas", |ui| {
+                        ui.horizontal(|ui| {
+                            ui.label("Source:");
+                            db_combo(ui, "diff_src_db", &mut self.schema_tools.diff_source_db, &dbs);
+                            ui.label("Target:");
+                            db_combo(ui, "diff_tgt_db", &mut self.schema_tools.diff_target_db, &dbs);
+                            if icon_primary_button(ui, &theme, IconKind::Play, "Compare").clicked()
+                            {
+                                run_diff = true;
+                            }
+                        });
                     });
-                    if !self.schema_tools.diff_sql.is_empty() {
-                        ui.separator();
+                    ui.add_space(6.0);
+                    modal_section(ui, &theme, IconKind::List, "Migration SQL", |ui| {
+                        if self.schema_tools.diff_sql.is_empty() {
+                            ui.label(
+                                RichText::new(
+                                    "Choose a source and target database, then Compare to generate a migration.",
+                                )
+                                .small()
+                                .color(theme.text_muted),
+                            );
+                            return;
+                        }
                         egui::ScrollArea::vertical()
                             .max_height(220.0)
                             .show(ui, |ui| {
@@ -67,6 +60,7 @@ impl RustSqlGuiApp {
                                         .desired_width(f32::INFINITY),
                                 );
                             });
+                        ui.add_space(4.0);
                         ui.horizontal(|ui| {
                             if ui
                                 .add(subtle_button(&theme, "Insert into Editor"))
@@ -94,7 +88,7 @@ impl RustSqlGuiApp {
                                 );
                             }
                         });
-                    }
+                    });
                 });
 
             self.schema_tools.show_schema_diff = open;
@@ -114,4 +108,15 @@ impl RustSqlGuiApp {
             }
         }
     }
+}
+
+/// Database picker used for the source and target of a schema comparison.
+fn db_combo(ui: &mut egui::Ui, id: &str, value: &mut String, dbs: &[String]) {
+    egui::ComboBox::from_id_salt(id)
+        .selected_text(value.as_str())
+        .show_ui(ui, |ui| {
+            for db in dbs {
+                ui.selectable_value(value, db.clone(), db);
+            }
+        });
 }

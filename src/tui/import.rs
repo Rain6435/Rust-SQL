@@ -69,11 +69,8 @@ impl TuiApp {
     /// Opens the import dialog for the highlighted table.
     pub(crate) fn open_import(&mut self, rt: &Runtime, database: &str) {
         let Some(table) = self
-            .store
-            .tables
-            .items_by_database
-            .get(database)
-            .and_then(|v| v.get(self.selected_table_idx))
+            .visible_tables(database)
+            .get(self.selected_table_idx)
             .cloned()
         else {
             self.store.status = "Select a table to import into".into();

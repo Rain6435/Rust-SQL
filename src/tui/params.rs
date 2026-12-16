@@ -4,7 +4,7 @@
 use crate::core::params::{extract_query_parameters, ParamKind};
 use crate::tui::{DatabaseFocus, TuiApp};
 use crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use ratatui::style::{Color, Modifier, Style};
+use ratatui::style::Style;
 use ratatui::text::{Line, Text};
 use tokio::runtime::Runtime;
 
@@ -85,9 +85,7 @@ impl TuiApp {
             let selected = self.db_focus == DatabaseFocus::Params && idx == self.selected_param_idx;
             let marker = if selected { ">" } else { " " };
             let style = if selected {
-                Style::default()
-                    .fg(Color::Yellow)
-                    .add_modifier(Modifier::BOLD)
+                self.theme.selected()
             } else {
                 Style::default()
             };

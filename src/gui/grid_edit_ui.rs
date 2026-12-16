@@ -87,33 +87,35 @@ impl RustSqlGuiApp {
         {
             let mut close = false;
             let mut apply = false;
-            egui::Window::new(format!("Edit Cell: row {} · {}", row_idx + 1, col_name))
-                .collapsible(false)
-                .default_width(380.0)
-                .show(ctx, |ui| {
-                    ui.checkbox(&mut is_null, "Set NULL (unchecked = literal/empty string)");
-                    ui.add_enabled_ui(!is_null, |ui| {
-                        ui.add(
-                            egui::TextEdit::multiline(&mut buf)
-                                .desired_rows(3)
-                                .desired_width(f32::INFINITY),
-                        );
-                    });
-                    ui.add_space(6.0);
-                    ui.horizontal(|ui| {
-                        ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                            if icon_primary_button(ui, &theme, IconKind::Check, "Stage Edit")
-                                .clicked()
-                            {
-                                apply = true;
-                                close = true;
-                            }
-                            if ui.add(subtle_button(&theme, "Cancel")).clicked() {
-                                close = true;
-                            }
-                        });
+            crate::gui::modal_window::modal_window(
+                ctx,
+                format!("Edit Cell: row {} · {}", row_idx + 1, col_name),
+            )
+            .collapsible(false)
+            .default_width(380.0)
+            .show(ctx, |ui| {
+                ui.checkbox(&mut is_null, "Set NULL (unchecked = literal/empty string)");
+                ui.add_enabled_ui(!is_null, |ui| {
+                    ui.add(
+                        egui::TextEdit::multiline(&mut buf)
+                            .desired_rows(3)
+                            .desired_width(f32::INFINITY),
+                    );
+                });
+                ui.add_space(6.0);
+                ui.horizontal(|ui| {
+                    ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                        if icon_primary_button(ui, &theme, IconKind::Check, "Stage Edit").clicked()
+                        {
+                            apply = true;
+                            close = true;
+                        }
+                        if ui.add(subtle_button(&theme, "Cancel")).clicked() {
+                            close = true;
+                        }
                     });
                 });
+            });
             if apply {
                 let val = if is_null {
                     CellEditValue::Null
@@ -133,7 +135,7 @@ impl RustSqlGuiApp {
             let mut open = true;
             let mut do_commit = false;
             let mut do_discard = false;
-            egui::Window::new("Staged Grid Edits — SQL Preview")
+            crate::gui::modal_window::modal_window(ctx, "Staged Grid Edits — SQL Preview")
                 .open(&mut open)
                 .default_width(540.0)
                 .show(ctx, |ui| {

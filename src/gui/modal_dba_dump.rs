@@ -16,7 +16,7 @@ impl RustSqlGuiApp {
         let mut run_clicked = false;
         let read_only = self.store.read_only_mode;
 
-        egui::Window::new("Database Dump & Restore")
+        crate::gui::modal_window::modal_window(ctx, "Database Dump & Restore")
             .open(&mut open)
             .default_width(500.0)
             .show(ctx, |ui| {

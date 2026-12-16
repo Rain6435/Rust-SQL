@@ -12,7 +12,7 @@ impl RustSqlGuiApp {
             return;
         }
         let theme = self.current_theme();
-        egui::Window::new(format!("Delete {}", self.server_draft.name))
+        crate::gui::modal_window::modal_window(ctx, format!("Delete {}", self.server_draft.name))
             .collapsible(false)
             .resizable(false)
             .default_width(380.0)
@@ -53,7 +53,7 @@ impl RustSqlGuiApp {
         let theme = self.current_theme();
 
         if self.show_save_query_modal {
-            egui::Window::new("Save Query (.sql)")
+            crate::gui::modal_window::modal_window(ctx, "Save Query (.sql)")
                 .collapsible(false)
                 .resizable(false)
                 .default_width(460.0)
@@ -106,7 +106,7 @@ impl RustSqlGuiApp {
         }
 
         if self.show_open_query_modal {
-            egui::Window::new("Open Query (.sql)")
+            crate::gui::modal_window::modal_window(ctx, "Open Query (.sql)")
                 .collapsible(false)
                 .resizable(false)
                 .default_width(460.0)
@@ -157,7 +157,7 @@ impl RustSqlGuiApp {
         }
 
         if let Some((res_idx, ref exp_type)) = self.show_export_file_modal.clone() {
-            egui::Window::new(format!("Export Result as {exp_type}"))
+            crate::gui::modal_window::modal_window(ctx, format!("Export Result as {exp_type}"))
                 .collapsible(false)
                 .resizable(false)
                 .default_width(460.0)

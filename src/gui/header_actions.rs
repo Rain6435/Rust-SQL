@@ -65,6 +65,7 @@ impl RustSqlGuiApp {
                 } else if self.update_modal_state.is_some() {
                     self.update_modal_state = None;
                     self.update_apply_message = None;
+                } else if self.close_tool_modal_on_escape() {
                 }
             }
 

@@ -1,0 +1,65 @@
+---
+title: Single Sign-On (OpenID Connect)
+description: Sign web users in through an OpenID Connect identity provider with PKCE, group-based access and admin rights, and a break-glass password policy.
+---
+
+import { Aside } from '@astrojs/starlight/components';
+
+The web server can sign users in through any OpenID Connect provider (Okta, Entra ID, Keycloak, Google Workspace, Authentik, and others) using the **authorization code flow with PKCE**. Desktop and terminal front ends have no accounts and are not affected.
+
+## Configure
+
+Add `web.oidc` to the configuration file and put the client secret in an environment variable, never in the file:
+
+```json
+{
+  "web": {
+    "oidc": {
+      "issuer": "https://login.example.com/realms/corp",
+      "clientId": "rust-sql",
+      "clientSecretEnv": "RUST_SQL_OIDC_SECRET",
+      "redirectUrl": "https://sql.example.com/auth/oidc/callback",
+      "allowedEmailDomains": ["example.com"],
+      "allowedGroups": ["staff"],
+      "adminGroups": ["db-admins"],
+      "passwordLogin": "admins",
+      "buttonLabel": "Sign in with Example SSO"
+    }
+  }
+}
+```
+
+Register `redirectUrl` exactly as written at the provider. It must end in `/auth/oidc/callback`.
+
+| Key | Meaning |
+| --- | --- |
+| `issuer`, `clientId`, `redirectUrl` | Required. HTTPS only (plain HTTP is accepted on loopback for development). |
+| `clientSecretEnv` | Name of the environment variable holding the client secret. Omit for a public, PKCE-only client. Startup fails if the variable is named but unset. |
+| `scopes` | Default `openid profile email`; `openid` is always requested. |
+| `usernameClaim` | Default `preferred_username`, then `email`, then `sub`. |
+| `groupsClaim` | Default `groups`. May be a list or a space- or comma-separated string. |
+| `allowedGroups` | Only members may sign in. Empty means every authenticated user. |
+| `allowedEmailDomains` | Only these domains; the address must be present and not marked unverified. |
+| `adminGroups` | Members are administrators, re-evaluated at **every** sign-in (so removing someone from the group removes their admin rights). When empty, the administrator flag is managed in **Users & access**. The last administrator is never demoted. |
+| `passwordLogin` | `enabled` (default), `admins` (password only for administrators, a break-glass path if the provider is down), or `disabled`. |
+
+## What happens at sign-in
+
+1. The browser is sent to the provider with a fresh `state`, `nonce` and PKCE challenge. A ten-minute cookie holds the `state`, which ties the sign-in to that browser.
+2. The callback is accepted only with a matching cookie and an unused `state`. The code is exchanged server-side, with the client secret if one is configured.
+3. The ID token must be signed with an RS256, PS256 or ES256 key from the provider's published key set, and its issuer, audience, expiry, not-before and nonce must match. Tokens signed with HMAC or `none` are never accepted. A token naming several audiences must name this client as its authorized party.
+4. The group and email-domain rules apply. A refused identity gets a clear message and creates no account.
+5. The account is found by **provider subject**, or created on first sign-in. A name already used by another account gets a numeric suffix. A provider can never take over an existing local account by presenting the same username.
+6. A normal session starts (same cookie, CSRF token and lifetime as a password sign-in) and the sign-in is audited with the detail `single sign-on`. Failures are audited as `login_failed` with the reason, never provider-supplied text in the page.
+
+SSO accounts have no password; administrators cannot set one. Ending a user's sessions in **Users & access** signs them out here, but their next visit signs them in again as long as the provider still allows it, so remove the user from the provider's group to cut off access.
+
+<Aside type="caution" title="Sessions outlive provider changes">
+The server does not receive logout or deprovisioning events. A user disabled at the provider keeps their current session until it expires (`sessionTtlHours`, default 12) or an administrator ends it.
+</Aside>
+
+## Limits
+
+- One provider per server.
+- No refresh tokens or provider logout (single logout) support.
+- Accounts are not linked across providers or to existing local accounts.

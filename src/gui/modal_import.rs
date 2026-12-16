@@ -101,7 +101,7 @@ impl RustSqlGuiApp {
             .unwrap_or_default();
         let read_only = self.store.read_only_mode;
         let (mut open, mut load, mut pick, mut run) = (true, false, None, false);
-        egui::Window::new(format!("Import into {db}"))
+        crate::gui::modal_window::modal_window(ctx, format!("Import into {db}"))
             .open(&mut open)
             .default_width(740.0)
             .show(ctx, |ui| {

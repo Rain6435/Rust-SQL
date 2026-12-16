@@ -8,6 +8,7 @@
 //! - Unknown users and wrong passwords get the same 401 response.
 
 use crate::core::appdb::{AuditActor, AuditEvent, AuditKind, SessionInfo};
+use crate::web::oidc_settings::PasswordLogin;
 use crate::web::state::{WebApp, WebIpcState};
 use axum::extract::{ConnectInfo, State};
 use axum::http::{header, HeaderMap, HeaderValue, StatusCode};
@@ -95,7 +96,7 @@ pub fn authenticate(
     Ok(Authenticated { info, state })
 }
 
-fn session_cookie(value: &str, max_age_secs: u64) -> HeaderValue {
+pub(crate) fn session_cookie(value: &str, max_age_secs: u64) -> HeaderValue {
     let cookie = format!(
         "{SESSION_COOKIE}={value}; HttpOnly; Secure; SameSite=Strict; Path=/; Max-Age={max_age_secs}"
     );
@@ -118,6 +119,13 @@ pub async fn handle_login(
     Json(body): Json<LoginBody>,
 ) -> Response {
     let ip = source_ip(&addr);
+    let policy = app.oidc.as_ref().map(|c| c.settings.password_login);
+    if policy == Some(PasswordLogin::Disabled) {
+        return error_response(
+            StatusCode::FORBIDDEN,
+            "Password sign-in is disabled. Use single sign-on.",
+        );
+    }
     let attempted = AuditActor {
         user_id: None,
         username: Some(body.username.clone()),
@@ -151,6 +159,17 @@ pub async fn handle_login(
         Err(e) => return error_response(StatusCode::INTERNAL_SERVER_ERROR, &e),
     };
 
+    if policy == Some(PasswordLogin::AdminsOnly) && !user.is_admin {
+        app.audit(
+            AuditEvent::new(AuditKind::LoginFailed, &attempted)
+                .outcome("denied")
+                .detail("password sign-in is limited to administrators"),
+        );
+        return error_response(
+            StatusCode::FORBIDDEN,
+            "Password sign-in is limited to administrators. Use single sign-on.",
+        );
+    }
     app.limiter.record_success(&user.username);
     let ttl = app.settings.session_ttl;
     let session = match app.db.create_session(user.id, ttl) {

@@ -13,7 +13,7 @@ impl RustSqlGuiApp {
             return;
         }
         let theme = self.current_theme();
-        egui::Window::new("Server Configuration")
+        crate::gui::modal_window::modal_window(ctx, "Server Configuration")
             .collapsible(false)
             .resizable(true)
             .default_width(640.0)

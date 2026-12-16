@@ -6,12 +6,17 @@
 //! database passwords, session IDs, or query text.
 
 pub mod audit;
+pub mod audit_query;
 pub mod grants;
+pub mod policies;
 pub mod sessions;
+pub mod sso;
 pub mod users;
 
 pub use audit::{AuditActor, AuditEvent, AuditKind, AuditRecord};
+pub use audit_query::AuditFilter;
 pub use grants::Grant;
+pub use policies::ConnectionPolicy;
 pub use sessions::{NewSession, SessionInfo};
 pub use users::{User, MIN_PASSWORD_LEN};
 
@@ -69,6 +74,15 @@ CREATE TABLE IF NOT EXISTS connection_grants (
     granted_at TEXT NOT NULL,
     PRIMARY KEY (user_id, connection_id)
 );
+CREATE TABLE IF NOT EXISTS connection_policies (
+    connection_id TEXT PRIMARY KEY,
+    read_only INTEGER NOT NULL DEFAULT 0,
+    block_destructive INTEGER NOT NULL DEFAULT 0,
+    blocked_statements TEXT NOT NULL DEFAULT '',
+    max_rows INTEGER,
+    updated_by INTEGER,
+    updated_at TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS audit_events (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
     occurred_at TEXT NOT NULL,
@@ -102,6 +116,7 @@ impl AppDb {
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         conn.execute_batch("PRAGMA foreign_keys = ON;")?;
         conn.execute_batch(SCHEMA)?;
+        sso::migrate(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
             path: path.to_path_buf(),

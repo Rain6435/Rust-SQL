@@ -163,7 +163,7 @@ impl RustSqlGuiApp {
         let mut trigger_refresh = false;
         let mut cancel_pid: Option<(i64, bool)> = None;
 
-        egui::Window::new("Server Activity & Diagnostics")
+        crate::gui::modal_window::modal_window(ctx, "Server Activity & Diagnostics")
             .open(&mut open)
             .default_width(720.0)
             .default_height(440.0)

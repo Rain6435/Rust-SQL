@@ -101,17 +101,25 @@ pub struct WebApp {
     pub settings: WebSettings,
     /// Failed-login limiter.
     pub limiter: LoginLimiter,
+    /// The single sign-on provider, when configured.
+    pub oidc: Option<Arc<crate::web::oidc_client::OidcClient>>,
     sessions: StdMutex<HashMap<String, (i64, Arc<WebIpcState>)>>,
 }
 
 impl WebApp {
     /// Creates the shared state.
     pub fn new(db: AppDb, keys: Arc<dyn KeyProvider>, settings: WebSettings) -> Self {
+        let oidc = settings
+            .oidc
+            .clone()
+            .and_then(|s| crate::web::oidc_client::OidcClient::new(s).ok())
+            .map(Arc::new);
         Self {
             db: Arc::new(db),
             keys,
             settings,
             limiter: LoginLimiter::default(),
+            oidc,
             sessions: StdMutex::new(HashMap::new()),
         }
     }

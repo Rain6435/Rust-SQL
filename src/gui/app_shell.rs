@@ -97,18 +97,23 @@ impl RustSqlGuiApp {
         self.render_ai_assistant_modal(ctx);
         self.render_schema_tools_modals(ctx);
     }
-    /// Returns the active [`theme::AppTheme`] based on the user's dark-mode preference.
+    /// Returns the active [`theme::AppTheme`] resolved from the persisted mode, density and motion.
     pub fn current_theme(&self) -> theme::AppTheme {
-        let dark = self
-            .store
-            .config
-            .data
-            .as_ref()
-            .map(|c| c.enabled_dark_theme)
-            .unwrap_or(true);
-        theme::AppTheme::from_dark(dark)
+        match self.store.config.data.as_ref() {
+            Some(c) => theme::AppTheme::resolve(
+                theme_tokens::ThemeMode::from_config(&c.theme_mode),
+                theme_tokens::Density::from_config(&c.ui_density),
+                c.reduce_motion,
+            ),
+            None => theme::AppTheme::from_dark(true),
+        }
     }
 }
+
+type StyleKey = (
+    (theme_tokens::ThemeMode, theme_tokens::Density, bool),
+    Option<u32>,
+);
 
 impl eframe::App for RustSqlGuiApp {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
@@ -121,16 +126,9 @@ impl eframe::App for RustSqlGuiApp {
             .data
             .as_ref()
             .map(|cfg| (cfg.zoom_factor as f32).clamp(0.4, 3.0));
-        let is_dark = self
-            .store
-            .config
-            .data
-            .as_ref()
-            .map(|c| c.enabled_dark_theme)
-            .unwrap_or(true);
-        let key = (is_dark, zoom.map(f32::to_bits));
+        let key = (theme.style_key(), zoom.map(f32::to_bits));
         let cache_id = egui::Id::NULL.with("rust_sql_theme_zoom_applied");
-        let applied: Option<(bool, Option<u32>)> = ctx.data(|d| d.get_temp(cache_id));
+        let applied: Option<StyleKey> = ctx.data(|d| d.get_temp(cache_id));
         if applied != Some(key) {
             theme.apply(&ctx);
             if let Some(z) = zoom {
@@ -142,12 +140,12 @@ impl eframe::App for RustSqlGuiApp {
         self.handle_global_shortcuts(&ctx);
 
         let header_frame = egui::Frame::new()
-            .fill(theme.bg_surface)
+            .fill(theme.bg_header)
             .stroke(egui::Stroke::new(1.0, theme.border_hairline))
-            .inner_margin(egui::Margin::symmetric(12, 4));
+            .inner_margin(egui::Margin::symmetric(10, 3));
         egui::Panel::top("rust_sql_header")
             .frame(header_frame)
-            .exact_size(60.0)
+            .exact_size(theme.metrics().control_height + 14.0)
             .show(ui, |ui| self.render_header(ui));
 
         let footer_frame = egui::Frame::new()
@@ -156,7 +154,7 @@ impl eframe::App for RustSqlGuiApp {
             .inner_margin(egui::Margin::symmetric(12, 4));
         egui::Panel::bottom("rust_sql_footer")
             .frame(footer_frame)
-            .exact_size(28.0)
+            .exact_size(theme.metrics().row_height + 6.0)
             .show(ui, |ui| self.render_footer(ui));
 
         self.render_cell_inspector_panel(ui);

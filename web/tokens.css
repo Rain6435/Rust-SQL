@@ -1,0 +1,59 @@
+/* Design tokens shared with the desktop GUI (src/gui/theme_palette.rs).
+   A Rust test keeps these hex values in step with the palettes: change both together. */
+:root {
+  color-scheme: light dark;
+
+  --bg-canvas: light-dark(#f3f4f6, #121418);
+  --bg-surface: light-dark(#ffffff, #1a1d23);
+  --bg-elevated: light-dark(#e9ebef, #252931);
+  --bg-header: light-dark(#fafafb, #16191e);
+  --bg-hover: light-dark(#eceef2, #2d323c);
+  --bg-selected: light-dark(#ffe5d6, #482a1c);
+  --border-hairline: light-dark(#d0d5dd, #343a46);
+  --border-strong: light-dark(#7a8393, #788294);
+  --focus-ring: light-dark(#005cb9, #6eb1f0);
+  --text-primary: light-dark(#161a22, #e8ebf0);
+  --text-muted: light-dark(#505a6c, #a0a8b6);
+  --text-disabled: light-dark(#8c94a2, #69707e);
+  --accent: light-dark(#c04216, #e8703a);
+  --accent-fg: light-dark(#ffffff, #140c08);
+  --accent-subtle: light-dark(#fdece4, #3a241c);
+  --accent-secondary: light-dark(#0e629c, #6eb1f0);
+  --ok: light-dark(#047857, #4ad6a0);
+  --warn: light-dark(#925000, #f0b432);
+  --err: light-dark(#c01c1c, #ff7d78);
+  --table-stripe: light-dark(#f7f8fa, #16191e);
+  --grid-header-bg: light-dark(#eef0f4, #1f232a);
+  --cell-number: light-dark(#095a96, #7dbeff);
+  --cell-temporal: light-dark(#683896, #c8aaff);
+  --cell-bool: light-dark(#006e5f, #6ee1c8);
+
+  --space-1: 2px; --space-2: 4px; --space-3: 8px; --space-4: 12px; --space-5: 16px; --space-6: 24px;
+  --radius-sm: 2px; --radius-md: 4px; --radius-lg: 6px;
+  --row-height: 24px;
+  --control-height: 28px;
+  --font-size: 13px;
+  --motion-fast: 120ms; --motion-base: 180ms;
+}
+
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
+
+/* High contrast: dark base with the stronger palette from the desktop theme. */
+:root[data-theme="hc"] {
+  color-scheme: dark;
+  --bg-canvas: #000000; --bg-surface: #0a0a0a; --bg-elevated: #1c1c1c; --bg-header: #000000;
+  --bg-hover: #2c2c2c; --bg-selected: #46280a;
+  --border-hairline: #969696; --border-strong: #e6e6e6; --focus-ring: #ffff00;
+  --text-primary: #ffffff; --text-muted: #d6d6d6; --text-disabled: #969696;
+  --accent: #ff8c50; --accent-fg: #000000; --accent-subtle: #3c220a; --accent-secondary: #82c3ff;
+  --ok: #5affaf; --warn: #ffd23c; --err: #ffaaaa;
+  --table-stripe: #101010; --grid-header-bg: #181818;
+  --cell-number: #96cdff; --cell-temporal: #d7beff; --cell-bool: #82ffd7;
+}
+
+:root[data-density="comfortable"] { --row-height: 30px; --control-height: 34px; --font-size: 14px; }
+
+@media (prefers-reduced-motion: reduce) {
+  :root { --motion-fast: 0ms; --motion-base: 0ms; }
+}

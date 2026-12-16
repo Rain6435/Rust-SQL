@@ -81,7 +81,7 @@ impl AppDb {
         Ok(conn
             .query_row(
                 "SELECT s.token_hash, s.csrf_token, s.expires_at,
-                        u.id, u.username, u.is_admin, u.created_at
+                        u.id, u.username, u.is_admin, u.created_at, u.auth_provider
                  FROM sessions s JOIN users u ON u.id = s.user_id
                  WHERE s.token_hash = ?1 AND s.revoked_at IS NULL AND s.expires_at > ?2",
                 params![token_hash, now_unix()],
@@ -95,6 +95,7 @@ impl AppDb {
                             username: r.get(4)?,
                             is_admin: r.get::<_, i64>(5)? != 0,
                             created_at: r.get(6)?,
+                            auth_provider: r.get(7)?,
                         },
                     })
                 },

@@ -8,6 +8,7 @@
 pub mod assets;
 pub mod assets_editor;
 pub mod auth;
+pub mod governance;
 pub mod ipc_admin;
 pub mod ipc_config_servers;
 pub mod ipc_db_complete;
@@ -17,7 +18,14 @@ pub mod ipc_db_paging;
 pub mod ipc_db_queries;
 pub mod ipc_db_readonly;
 pub mod ipc_policy;
+pub mod ipc_servers_test;
 pub mod ipc_ssh_host_keys;
+pub mod oidc_client;
+pub mod oidc_discovery;
+pub mod oidc_identity;
+pub mod oidc_jwt;
+pub mod oidc_routes;
+pub mod oidc_settings;
 pub mod public_server;
 pub mod query_audit;
 pub mod rate_limit;
@@ -133,6 +141,12 @@ pub async fn dispatch_ipc_event(ctx: &IpcCtx<'_>, req: IpcRequest) -> IpcRespons
     let args = &req.args;
 
     if let Some(resp) = ipc_admin::handle_admin_ipc(ctx, event, args).await {
+        return resp;
+    }
+    if let Some(resp) = governance::handle_policy_ipc(ctx, event, args).await {
+        return resp;
+    }
+    if let Some(resp) = ipc_servers_test::handle_servers_test(ctx, event, args).await {
         return resp;
     }
     if let Some(resp) = ipc_config_servers::handle_config_servers_ipc(ctx, event, args).await {

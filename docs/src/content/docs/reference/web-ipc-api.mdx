@@ -10,10 +10,12 @@ When running `Rust-SQL --web`, the embedded `axum` server serves the web fronten
 | Method & Path | Auth Required | Body Limit | Purpose |
 | --- | --- | --- | --- |
 | `GET /` | No | — | Serves the Web UI single-page HTML application |
-| `GET /logo.png`, `/assets/editor.js` | No | — | Serves embedded logo and editor JavaScript bundle |
+| `GET /logo.png`, `/assets/{tokens.css,app.css,app.js,admin.js,admin_users.js,admin_policies.js,admin_servers.js,results.js,editor.js}` | No | — | Serves the embedded logo, stylesheets, and scripts (compiled in from `web/`; other names return `404`) |
 | `GET /api/health` | No | — | Returns `{"name": "Rust-SQL", "version": "...", "status": "ok"}` |
 | `POST /api/login` | No (Rate-limited) | `1 MiB` | Authenticates Argon2id credentials; sets `rust_sql_session` cookie & returns `{ user, csrfToken }` |
 | `POST /api/logout` | Cookie + `X-CSRF-Token` | `1 MiB` | Revokes active session |
+| `GET /api/auth-config` | No | — | Public sign-in options: `{ sso: { enabled, label, loginUrl }, passwordLogin }` |
+| `GET /auth/oidc/login`, `/auth/oidc/callback` | No | — | Single sign-on (only when `web.oidc` is configured, otherwise `404`); see [Single Sign-On](/Rust-SQL/security/single-sign-on/). Failures redirect to `/?sso_error=<code>` |
 | `GET /api/session` | Cookie | — | Returns active user & fresh CSRF state |
 | `POST /api/ipc` | Cookie + `X-CSRF-Token` | `1 MiB` | Dispatches an `IpcRequest` JSON call |
 | `POST /api/ipc/import` | Cookie + `X-CSRF-Token` | `16 MiB` | Accepts `DB_IMPORT_PREVIEW` and `DB_IMPORT_RUN` only |
@@ -83,4 +85,9 @@ When an unknown or >180-day SSH bastion key blocks `DB_CONNECT`, `ok` is `false`
 | `SSH_HOST_KEY_DELETE` | **Admin only** | `(host, port)` — deletes pin so a rotated key can be accepted; audited |
 | `USERS_LIST`, `USERS_CREATE`, `USERS_DELETE`, `USERS_SET_ADMIN`, `USERS_SET_PASSWORD`, `USERS_REVOKE_SESSIONS` | **Admin only** | User lifecycle (`rust-sql.db`); password changes revoke sessions |
 | `GRANTS_LIST`, `GRANTS_ADD`, `GRANTS_REMOVE` | **Admin only** | `(userId, connectionId)` grant management |
-| `AUDIT_LIST` | **Admin only** | `(limit?)` — newest audit events up to `1000` |
+| `AUDIT_LIST` | **Admin only** | `(limit?, filter?)` — newest audit events up to `1000`. `filter` is an object with optional `eventType`, `outcome`, `username` (exact), `search` (literal text in detail, user, IP, or connection ID), `since` / `until` (RFC 3339), and `beforeId` (return only older rows, for paging) |
+| `SERVERS_TEST` | **Admin only** | `(id)` — opens a throwaway connection with the saved profile and closes it; `{ ok, ms }` or the connection error (an unknown SSH host key comes back as a challenge). Audited as `connection_tested` |
+| `POLICY_LIST` | **Admin only** | `()` — `{ policies, statementTypes }`: every stored connection policy and the statement types that can be blocked |
+| `POLICY_SET` | **Admin only** | `(policy)` — sets one connection's policy `{ connectionId, readOnly, blockDestructive, blockedStatements, maxRows }`; a policy that restricts nothing removes it. Audited as `policy_updated` |
+| `POLICY_CURRENT` | Authenticated | `()` — `{ policy, summary }` for the session's connected server, or `policy: null` |
+| `AUDIT_KINDS` | **Admin only** | `()` — `{ eventTypes, outcomes }` the audit log can contain |

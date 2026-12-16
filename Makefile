@@ -1,4 +1,4 @@
-.PHONY: all build release test fmt fmt-check clippy doc docs-dev docs-build install-hooks run-gui run-tui run-web clean
+.PHONY: all build release test fmt fmt-check clippy doc docs-dev docs-build install-hooks run-gui run-tui run-web web-smoke clean
 
 all: fmt-check clippy test build
 
@@ -44,3 +44,7 @@ run-web:
 
 clean:
 	cargo clean
+
+# Browser smoke test for the web UI (needs a running --web server and Playwright; see web/tests/smoke.mjs)
+web-smoke:
+	node web/tests/smoke.mjs

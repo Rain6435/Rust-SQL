@@ -22,7 +22,7 @@ impl RustSqlGuiApp {
             .corner_radius(CornerRadius::same(6))
             .inner_margin(Margin::symmetric(10, 6))
             .show(ui, |ui| {
-                ui.horizontal(|ui| {
+                ui.horizontal_wrapped(|ui| {
                     ui.checkbox(&mut self.wrap_contents, "Wrap")
                         .on_hover_text("Wrap long SQL lines in editor");
                     if ui
