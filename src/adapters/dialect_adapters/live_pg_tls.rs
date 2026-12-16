@@ -5,7 +5,6 @@
 
 use crate::common::types::{SslConfig, SslDetails, SslMode};
 use rustls::client::WebPkiServerVerifier;
-use rustls::crypto::ring::default_provider;
 use rustls::{ClientConfig, RootCertStore};
 use rustls_pki_types::pem::PemObject;
 use rustls_pki_types::{CertificateDer, PrivateKeyDer, ServerName};
@@ -157,7 +156,10 @@ pub fn build_pg_tls(
         SslConfig::Details(d) => d.clone(),
     };
 
-    let provider = Arc::new(default_provider());
+    // rustls 0.23.48+ deprecated ring::default_provider() for lacking post-quantum KX;
+    // keep ring explicitly to avoid C/CMake build deps from aws-lc-rs.
+    #[allow(deprecated)]
+    let provider = Arc::new(rustls::crypto::ring::default_provider());
     let mut roots = RootCertStore::empty();
     let native = rustls_native_certs::load_native_certs();
     for cert in native.certs {

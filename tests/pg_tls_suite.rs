@@ -71,6 +71,7 @@ async fn verify_full_rejects_untrusted_cert_without_leaking_password() {
     let cert_der = rustls_pki_types::CertificateDer::from(cert.cert.der().to_vec());
     let key_der =
         rustls_pki_types::PrivateKeyDer::try_from(cert.signing_key.serialize_der()).unwrap();
+    #[allow(deprecated)]
     let provider = std::sync::Arc::new(rustls::crypto::ring::default_provider());
     let server_cfg = rustls::ServerConfig::builder_with_provider(provider)
         .with_safe_default_protocol_versions()
