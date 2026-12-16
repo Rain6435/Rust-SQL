@@ -10,6 +10,7 @@ pub mod audit_query;
 pub mod grants;
 pub mod policies;
 pub mod sessions;
+pub mod sso;
 pub mod users;
 
 pub use audit::{AuditActor, AuditEvent, AuditKind, AuditRecord};
@@ -115,6 +116,7 @@ impl AppDb {
         conn.busy_timeout(std::time::Duration::from_secs(5))?;
         conn.execute_batch("PRAGMA foreign_keys = ON;")?;
         conn.execute_batch(SCHEMA)?;
+        sso::migrate(&conn)?;
         Ok(Self {
             conn: Mutex::new(conn),
             path: path.to_path_buf(),

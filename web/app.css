@@ -206,3 +206,10 @@ dialog:has(fieldset) { inline-size: min(640px, calc(100vw - 32px)); }
 .conn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3) var(--space-4); }
 @media (max-width: 520px) { .conn-grid { grid-template-columns: 1fr; } }
 .server-card button[data-testid="edit-connection"] { margin-inline-start: auto; }
+
+/* Sign-in */
+a.button { display: inline-flex; align-items: center; justify-content: center; min-block-size: var(--control-height); padding: 0 var(--space-4);
+  border: 1px solid var(--border-strong); border-radius: var(--radius-md); text-decoration: none; color: inherit; background: var(--bg-surface); }
+a.button.primary { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); font-weight: 600; }
+a.button.primary:hover { filter: brightness(1.1); }
+.login .hint { text-align: center; }

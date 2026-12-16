@@ -56,6 +56,7 @@
         name.append(el('strong', {}, u.username));
         if (me() && me().id === u.id) name.append(' ', el('span', { class: 'pill' }, 'you'));
         const role = el('td'); role.appendChild(el('span', { class: 'pill ' + (u.isAdmin ? 'ok' : '') }, u.isAdmin ? 'Administrator' : 'User'));
+        if (u.authProvider && u.authProvider !== 'local') role.append(' ', el('span', { class: 'pill', title: 'Signs in through the identity provider' }, 'SSO'));
         const manage = el('button', { type: 'button', 'aria-label': `Manage ${u.username}` }, 'Manage');
         manage.onclick = () => openManage(u.id);
         const actions = el('td'); actions.appendChild(manage);
@@ -188,13 +189,20 @@
 
       const security = el('fieldset', { class: 'group' });
       security.appendChild(el('legend', {}, 'Security'));
+      const sso = u.authProvider && u.authProvider !== 'local';
       const pw = passwordField('manage-pass', 'Setting a password signs the user out everywhere.');
       const setPw = el('button', { type: 'button' }, 'Set password');
       setPw.onclick = async () => { err.textContent = ''; if (await act(() => ipc('USERS_SET_PASSWORD', id, pw.input.value), `Password changed for ${u.username}; their sessions were ended`, err)) pw.input.value = ''; };
       const revoke = el('button', { type: 'button' }, 'Sign out everywhere');
       revoke.onclick = async () => { try { const r = await ipc('USERS_REVOKE_SESSIONS', id); toast(`Ended ${r.revoked} session${r.revoked === 1 ? '' : 's'} for ${u.username}`, 'ok'); } catch (e) { err.textContent = e.message; } };
-      const sec = el('div', { class: 'actions' }); sec.append(setPw, revoke);
-      security.append(pw.wrap, sec);
+      const sec = el('div', { class: 'actions' });
+      if (sso) {
+        sec.append(revoke);
+        security.append(el('small', { class: 'hint' }, 'This account signs in through single sign-on and has no password.'), sec);
+      } else {
+        sec.append(setPw, revoke);
+        security.append(pw.wrap, sec);
+      }
 
       const danger = el('fieldset', { class: 'group danger' });
       danger.appendChild(el('legend', {}, 'Delete account'));

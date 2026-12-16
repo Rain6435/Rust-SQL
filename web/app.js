@@ -67,7 +67,17 @@
     $('admin-nav').hidden = !isAdmin;
   }
 
-  function showLogin(message) {
+  const SSO_ERRORS = {
+    state: 'The sign-in expired or was started in a different browser. Please try again.',
+    denied: 'Sign-in was cancelled or refused by your identity provider.',
+    idp: 'The identity provider could not be reached. Try again later or contact an administrator.',
+    token: "Your identity provider's response could not be verified.",
+    domain: 'Your email address is not allowed to use this server.',
+    group: 'Your account is not in a group that may use this server.',
+    account: 'Your account could not be set up. Contact an administrator.',
+  };
+
+  async function showLogin(message) {
     setSession(null);
     setConnectionMode(null);
     $('breadcrumb').textContent = 'Sign in';
@@ -89,8 +99,25 @@
       setSession(json.data);
       loadServers();
     };
-    $('main-area').replaceChildren(form);
-    $('login-user').focus();
+    // Single sign-on and password policy come from the server; ask before showing the form.
+    let cfg = { sso: { enabled: false }, passwordLogin: 'enabled' };
+    try { cfg = await (await fetch('/api/auth-config')).json(); } catch (_) { /* keep the password form */ }
+    const code = new URLSearchParams(location.search).get('sso_error');
+    if (code) {
+      err.textContent = SSO_ERRORS[code] || 'Single sign-on failed.';
+      history.replaceState(null, '', location.pathname);
+    }
+    const parts = [form];
+    if (cfg.passwordLogin === 'disabled') form.replaceChildren(el('h1', {}, 'Sign in to Rust-SQL'), err);
+    else if (cfg.passwordLogin === 'admins') form.insertBefore(el('small', { class: 'hint' }, 'Password sign-in is for administrators only.'), err);
+    if (cfg.sso.enabled) {
+      const sso = el('a', { href: cfg.sso.loginUrl, class: 'button primary', 'data-testid': 'sso-button' }, cfg.sso.label);
+      form.insertBefore(sso, cfg.passwordLogin === 'disabled' ? null : form.querySelector('.field'));
+      if (cfg.passwordLogin !== 'disabled') form.insertBefore(el('small', { class: 'hint' }, 'or sign in with a password'), form.querySelector('.field'));
+    }
+    $('main-area').replaceChildren(...parts);
+    const first = $('login-user') || document.querySelector('[data-testid=sso-button]');
+    if (first) first.focus();
   }
 
   async function loadServers() {

@@ -164,6 +164,7 @@ pub fn build_web_router(app: Arc<WebApp>) -> Router {
         .route("/api/login", post(handle_login))
         .route("/api/logout", post(handle_logout))
         .route("/api/session", get(handle_session))
+        .merge(crate::web::oidc_routes::routes())
         .route("/assets/{name}", get(handle_asset))
         .route("/api/ipc", post(handle_ipc))
         .route(

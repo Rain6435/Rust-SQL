@@ -15,6 +15,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   table, schema-grouped table filter, inline errors, dark and high-contrast themes, responsive
   layout, Playwright smoke test. TUI: palette from the shared tokens, focus-aware panels, typed
   and right-aligned result columns, `NO_COLOR` and 256-colour support, `h` toggles system tables.
+- **Single sign-on (OpenID Connect).** Authorization code flow with PKCE for the web UI: group and
+  email-domain access rules, admin rights from a groups claim, accounts matched by provider
+  subject (never by name), and a break-glass `passwordLogin` policy. ID tokens are verified for
+  signature (RS256/PS256/ES256 only), issuer, audience, expiry and nonce. New `web.oidc` settings,
+  `/api/auth-config`, `/auth/oidc/login` and `/auth/oidc/callback`. Adds `jsonwebtoken`.
 - **Connection management (web, admins only).** Add, edit, test and delete saved connections from the
   Connections page. Secrets stay write-only; new `SERVERS_TEST` event (audited as `connection_tested`).
   Deleting a connection also removes its query policy.

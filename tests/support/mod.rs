@@ -7,6 +7,7 @@
 pub mod editor;
 pub mod fake_pg;
 pub mod governance;
+pub mod oidc;
 
 use axum::body::Body;
 use axum::extract::connect_info::MockConnectInfo;
@@ -44,16 +45,17 @@ pub struct TestApp {
 impl TestApp {
     /// Fresh config file, application database, and test key.
     pub fn new() -> Self {
+        Self::with_settings(WebSettings::loopback_for_tests(8080))
+    }
+
+    /// Like [`TestApp::new`] with explicit settings (for example single sign-on).
+    pub fn with_settings(settings: WebSettings) -> Self {
         let dir = TempDir::new().expect("tempdir");
         rust_sql::core::config::set_config_path_override(Some(dir.path().join("rust-sql.json")));
         let keys = Arc::new(InMemoryKeyProvider::new_for_tests());
         let db = AppDb::open(&dir.path().join("rust-sql.db")).expect("app db");
         let provider: Arc<dyn KeyProvider> = keys.clone();
-        let app = Arc::new(WebApp::new(
-            db,
-            provider,
-            WebSettings::loopback_for_tests(8080),
-        ));
+        let app = Arc::new(WebApp::new(db, provider, settings));
         Self { dir, app, keys }
     }
 
