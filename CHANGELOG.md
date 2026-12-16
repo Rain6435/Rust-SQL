@@ -7,6 +7,40 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-16
+
+### Changed
+- **Enterprise UI rework.** Shared design tokens (light, dark, high-contrast; compact or comfortable
+  density) across the desktop GUI, web UI and TUI. Desktop: new shell, typed results grid with cell
+  inspector, consistent modals with Escape-to-close, real database engine logos, motion tokens that
+  respect "Reduce motion". Web: UI moved to `web/` (embedded with `include_str!`), real results
+  table, schema-grouped table filter, inline errors, dark and high-contrast themes, responsive
+  layout, Playwright smoke test. TUI: palette from the shared tokens, focus-aware panels, typed
+  and right-aligned result columns, `NO_COLOR` and 256-colour support, `h` toggles system tables.
+- **Desktop motion.** The Connect button becomes a spinner while connecting (other cards are
+  disabled), and the row-count badge flashes when new results arrive; both are off under
+  "Reduce motion".
+- **Single sign-on (OpenID Connect).** Authorization code flow with PKCE for the web UI: group and
+  email-domain access rules, admin rights from a groups claim, accounts matched by provider
+  subject (never by name), and a break-glass `passwordLogin` policy. ID tokens are verified for
+  signature (RS256/PS256/ES256 only), issuer, audience, expiry and nonce. New `web.oidc` settings,
+  `/api/auth-config`, `/auth/oidc/login` and `/auth/oidc/callback`. Adds `jsonwebtoken`.
+- **Connection management (web, admins only).** Add, edit, test and delete saved connections from the
+  Connections page. Secrets stay write-only; new `SERVERS_TEST` event (audited as `connection_tested`).
+  Deleting a connection also removes its query policy.
+- **Query governance (web).** Per-connection policies: read-only, block destructive statements,
+  block statement types, row cap. Enforced server-side on all execution paths for every account,
+  audited (`policy_updated`, refused statements as `access_denied`). Fixes `DB_EXECUTE_PAGED`
+  ignoring the session Read-Only switch. New `POLICY_LIST`, `POLICY_SET`, `POLICY_CURRENT` events.
+- **Users & access (web, admins only).** Create, promote/demote and delete accounts, set passwords
+  (with a generator), end a user's sessions, and manage connection grants per user or in an
+  access matrix. Dialogs clear their contents on close.
+- **Audit log viewer (web, admins only).** Filter by event type, outcome, user, text and time range,
+  page back through history, inspect a row, export CSV. `AUDIT_LIST` accepts a filter object and
+  `beforeId` paging; new `AUDIT_KINDS` lists the event types.
+- ERD and the server-card SSL badge no longer include system catalogs / disabled SSL, and PostgreSQL
+  text `EXPLAIN` plans are shown as a tree.
+
 ## [2.1.4] - 2026-11-25
 
 ### Changed

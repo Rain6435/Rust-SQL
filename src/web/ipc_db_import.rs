@@ -102,6 +102,16 @@ pub async fn handle_import_ipc(
     if db.read_only {
         return Some(IpcResponse::err("Import is disabled in Read-Only mode"));
     }
+    // An import is a batch of INSERTs, so a policy that forbids writes forbids it too.
+    let key = db.adapter_key().unwrap_or_default().to_string();
+    if let Some(r) = crate::web::governance::enforce_with_key(
+        ctx,
+        &conn_id,
+        "INSERT INTO imported VALUES (1)",
+        &key,
+    ) {
+        return Some(r);
+    }
     let slots = match mapping_arg(args.get(5)) {
         Ok(s) => s,
         Err(r) => return Some(r),

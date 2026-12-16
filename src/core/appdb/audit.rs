@@ -46,6 +46,10 @@ pub enum AuditKind {
     HostKeyApproved,
     /// An SSH host-key pin was deleted.
     HostKeyDeleted,
+    /// A connection's query policy was changed.
+    PolicyUpdated,
+    /// An administrator tested a saved connection.
+    ConnectionTested,
 }
 
 impl AuditKind {
@@ -69,6 +73,8 @@ impl AuditKind {
             AuditKind::QueryExecuted => "query_executed",
             AuditKind::HostKeyApproved => "host_key_approved",
             AuditKind::HostKeyDeleted => "host_key_deleted",
+            AuditKind::PolicyUpdated => "policy_updated",
+            AuditKind::ConnectionTested => "connection_tested",
         }
     }
 }

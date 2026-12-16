@@ -62,6 +62,15 @@ pub struct BaseConfig {
     /// Whether the dark UI theme is active.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub enabled_dark_theme: Option<bool>,
+    /// UI theme mode: `light`, `dark` or `high-contrast` (takes precedence over `enabled_dark_theme`).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub theme_mode: Option<String>,
+    /// UI density: `compact` (default) or `comfortable`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub ui_density: Option<String>,
+    /// Whether UI transitions and animations are reduced to instant changes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reduce_motion: Option<bool>,
     /// Whether the startup intro animation is disabled.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub disabled_open_animation: Option<bool>,
@@ -143,6 +152,12 @@ pub struct Config {
     pub enabled_live_auto_complete: bool,
     /// Whether dark theme is enabled.
     pub enabled_dark_theme: bool,
+    /// Active theme mode: `light`, `dark` or `high-contrast`.
+    pub theme_mode: String,
+    /// Active UI density: `compact` or `comfortable`.
+    pub ui_density: String,
+    /// Whether UI motion is reduced.
+    pub reduce_motion: bool,
     /// Whether startup animation is disabled.
     pub disabled_open_animation: bool,
     /// Active CSV delimiter character/string.
@@ -197,6 +212,9 @@ impl Default for Config {
             enabled_auto_complete: true,
             enabled_live_auto_complete: true,
             enabled_dark_theme: false,
+            theme_mode: "light".to_string(),
+            ui_density: "compact".to_string(),
+            reduce_motion: false,
             disabled_open_animation: false,
             csv_delimiter: ",".to_string(),
             emulate_unsupported_dialects: false,

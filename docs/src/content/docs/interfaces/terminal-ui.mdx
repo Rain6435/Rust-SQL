@@ -36,10 +36,22 @@ Press <kbd>Tab</kbd> or <kbd>Ctrl</kbd>-<kbd>E</kbd> at any time to cycle focus 
 
 | Focus Pane | Purpose | Key Actions |
 | --- | --- | --- |
-| **`TableList`** | Browse tables in the current database | <kbd>↑</kbd>/<kbd>k</kbd> and <kbd>↓</kbd>/<kbd>j</kbd> select; <kbd>Enter</kbd> previews top 1,000 rows; <kbd>i</kbd> opens CSV/JSON Import; <kbd>c</kbd> switches DB; <kbd>s</kbd> disconnects to Server List |
+| **`TableList`** | Browse tables in the current database | <kbd>↑</kbd>/<kbd>k</kbd> and <kbd>↓</kbd>/<kbd>j</kbd> select; <kbd>Enter</kbd> previews top 1,000 rows; <kbd>i</kbd> opens CSV/JSON Import; <kbd>h</kbd> shows/hides system tables; <kbd>c</kbd> switches DB; <kbd>s</kbd> disconnects to Server List |
 | **`QueryArea`** | Write SQL queries with live autocomplete | Type SQL; <kbd>Ctrl</kbd>-<kbd>Space</kbd> triggers autocomplete (<kbd>↑</kbd>/<kbd>↓</kbd> select, <kbd>Tab</kbd> insert); <kbd>Ctrl</kbd>-<kbd>X</kbd> or <kbd>F5</kbd> executes; <kbd>Ctrl</kbd>-<kbd>U</kbd> / <kbd>Ctrl</kbd>-<kbd>C</kbd> clears buffer |
 | **`Params`** | Appears automatically when `:name`, `@name`, or `$1` placeholders exist | <kbd>↑</kbd>/<kbd>↓</kbd> selects parameter; <kbd>Ctrl</kbd>-<kbd>T</kbd> cycles type (`Text` → `Number` → `Boolean` → `NULL`) |
 | **`QueryResults`** | Inspect returned result rows & execution status | <kbd>m</kbd> loads the next result page (`resultPageSize`); <kbd>Esc</kbd> returns to `TableList`; <kbd>q</kbd> quits |
+
+## Colours & Themes
+
+The TUI uses the same palette as the desktop and web UIs (`src/tui/theme.rs`). The terminal's own
+background is kept, so transparent and themed terminals look right.
+
+| Setting | Effect |
+| --- | --- |
+| `RUST_SQL_TUI_THEME=light` | Use the light palette (also chosen automatically when `COLORFGBG` reports a light background) |
+| `theme_mode: "high-contrast"` in the config | Use the high-contrast palette |
+| `COLORTERM` not `truecolor`/`24bit` | Fall back to the nearest xterm-256 colours |
+| `NO_COLOR` set | No colour; selection uses reverse video and headers are bold and underlined |
 
 ## CSV / JSON Import in the TUI
 

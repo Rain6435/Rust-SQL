@@ -54,6 +54,8 @@ pub struct WebSettings {
     pub session_ttl: Duration,
     /// Concurrent IPC requests allowed per session.
     pub max_concurrent_per_session: usize,
+    /// Single sign-on, when `web.oidc` is configured.
+    pub oidc: Option<crate::web::oidc_settings::OidcSettings>,
 }
 
 fn parse_bind(raw: &str) -> Result<IpAddr, String> {
@@ -149,12 +151,18 @@ impl WebSettings {
         if max_concurrent == 0 {
             return Err("web.maxConcurrentRequestsPerSession must be at least 1".into());
         }
+        let oidc = cfg
+            .oidc
+            .as_ref()
+            .map(|c| crate::web::oidc_settings::OidcSettings::resolve(c, |n| std::env::var(n).ok()))
+            .transpose()?;
         Ok(Self {
             addr,
             tls,
             allowed_hosts,
             session_ttl: Duration::from_secs(ttl_hours.saturating_mul(3600)),
             max_concurrent_per_session: max_concurrent,
+            oidc,
         })
     }
 

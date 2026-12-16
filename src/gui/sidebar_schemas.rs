@@ -3,7 +3,8 @@
 //! and per-schema refresh (Issue #51).
 
 use crate::core::catalog::group_objects_by_schema;
-use crate::gui::icons::{paint_icon_ui, IconKind};
+use crate::gui::icons::{icon_ghost_button, paint_icon_ui, IconKind};
+use crate::gui::tree_row::{chevron_button, tree_label};
 use crate::gui::RustSqlGuiApp;
 use crate::state::{DbObjectType, ScriptActionType};
 use eframe::egui::{self, RichText};
@@ -83,8 +84,7 @@ impl RustSqlGuiApp {
             .default_open(schema_name == "public" || schema_name == "main")
             .show(ui, |ui| {
                 ui.horizontal(|ui| {
-                    if ui
-                        .small_button("↻ Refresh Schema")
+                    if icon_ghost_button(ui, &theme, IconKind::Refresh, "Refresh Schema")
                         .on_hover_text(format!("Refresh objects in schema {schema_name}"))
                         .clicked()
                     {
@@ -104,7 +104,7 @@ impl RustSqlGuiApp {
                             let key = (db_name.to_string(), tbl.name.clone());
                             let expanded = self.expanded_tables.contains(&key);
                             ui.horizontal(|ui| {
-                                if ui.small_button(if expanded { "▾" } else { "▸" }).clicked() {
+                                if chevron_button(ui, &theme, expanded).clicked() {
                                     if expanded {
                                         self.expanded_tables.remove(&key);
                                     } else {
@@ -116,8 +116,8 @@ impl RustSqlGuiApp {
                                         );
                                     }
                                 }
-                                paint_icon_ui(ui, IconKind::Table, 12.0, theme.accent_secondary);
-                                let resp = ui.link(&tbl.name);
+                                paint_icon_ui(ui, IconKind::Table, 13.0, theme.text_muted);
+                                let resp = tree_label(ui, &theme, &tbl.name, false);
                                 if resp.clicked() {
                                     self.spawn_default_select(
                                         db_name,

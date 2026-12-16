@@ -11,10 +11,11 @@ impl RustSqlGuiApp {
         let theme = self.current_theme();
 
         if self.show_bookmarks_modal {
-            egui::Window::new("SQL Bookmarks & Execution History")
+            crate::gui::modal_window::modal_window(ctx, "SQL Bookmarks & Execution History")
                 .collapsible(false)
                 .resizable(true)
                 .default_width(640.0)
+                .max_width(760.0)
                 .show(ctx, |ui| {
                     modal_section(ui, &theme, IconKind::Bookmark, "Save Current Query", |ui| {
                         ui.horizontal(|ui| {
@@ -154,19 +155,22 @@ impl RustSqlGuiApp {
                                                 .small()
                                                 .color(theme.text_muted),
                                             );
-                                            ui.monospace(
-                                                h.display_sql.as_deref().unwrap_or(&h.sql),
-                                            );
-                                            ui.with_layout(
-                                                egui::Layout::right_to_left(egui::Align::Center),
-                                                |ui| {
-                                                    if ui.small_button("Replay").clicked() {
-                                                        self.store.update_query_if_needed(
-                                                            &h.sql, None, None,
-                                                        );
-                                                    }
-                                                },
-                                            );
+                                            if ui.small_button("Replay").clicked() {
+                                                self.store
+                                                    .update_query_if_needed(&h.sql, None, None);
+                                            }
+                                            let sql = h.display_sql.as_deref().unwrap_or(&h.sql);
+                                            let one_line = sql
+                                                .split_whitespace()
+                                                .collect::<Vec<_>>()
+                                                .join(" ");
+                                            ui.add(
+                                                egui::Label::new(
+                                                    RichText::new(one_line).monospace(),
+                                                )
+                                                .truncate(),
+                                            )
+                                            .on_hover_text(sql);
                                         });
                                     }
                                 },
@@ -185,10 +189,11 @@ impl RustSqlGuiApp {
         }
 
         if let Some(ref stats) = self.stats_modal_data.clone() {
-            egui::Window::new("Column Summary Statistics")
+            crate::gui::modal_window::modal_window(ctx, "Column Summary Statistics")
                 .collapsible(false)
                 .resizable(true)
                 .default_width(620.0)
+                .max_width(860.0)
                 .show(ctx, |ui| {
                     let rows = stats.first().map(|s| s.total_rows).unwrap_or(0);
                     let partial = self
@@ -222,8 +227,8 @@ impl RustSqlGuiApp {
                                     ui.label(s.total_rows.to_string());
                                     ui.label(s.null_count.to_string());
                                     ui.label(s.distinct_count.to_string());
-                                    ui.monospace(s.min_value.as_deref().unwrap_or("-"));
-                                    ui.monospace(s.max_value.as_deref().unwrap_or("-"));
+                                    stat_cell(ui, s.min_value.as_deref());
+                                    stat_cell(ui, s.max_value.as_deref());
                                     ui.monospace(
                                         s.mean
                                             .map(|m| format!("{m:.2}"))
@@ -245,5 +250,17 @@ impl RustSqlGuiApp {
         }
 
         self.render_erd_modal(ctx);
+    }
+}
+
+/// Monospace statistic value, cut to a readable length with the full text on hover.
+fn stat_cell(ui: &mut egui::Ui, value: Option<&str>) {
+    const MAX_CHARS: usize = 28;
+    let full = value.unwrap_or("-");
+    if full.chars().count() <= MAX_CHARS {
+        ui.monospace(full);
+    } else {
+        let short: String = full.chars().take(MAX_CHARS - 1).collect();
+        ui.monospace(format!("{short}…")).on_hover_text(full);
     }
 }

@@ -4,9 +4,9 @@
 use crate::tui::{TuiApp, TuiRoute};
 use ratatui::{
     layout::{Constraint, Direction, Layout, Rect},
-    style::{Color, Modifier, Style},
+    style::{Modifier, Style},
     text::{Line, Span},
-    widgets::{Block, Borders, Clear, List, ListItem, Paragraph},
+    widgets::{Clear, List, ListItem, Paragraph},
 };
 
 impl TuiApp {
@@ -21,17 +21,25 @@ impl TuiApp {
             ])
             .split(f.area());
 
-        let status_text = if !self.store.status.is_empty() {
-            format!(" Rust-SQL | Status: {}", self.store.status)
-        } else {
-            " Rust-SQL".to_string()
+        let th = &self.theme;
+        let crumb = match &self.route {
+            TuiRoute::ServerList => "Servers",
+            TuiRoute::ServerSave(_) => "Servers › Save",
+            TuiRoute::ServerRemove(_) => "Servers › Remove",
+            TuiRoute::Database { .. } => "Workspace",
+            TuiRoute::DatabaseList { .. } => "Databases",
         };
-        let top_bar = Paragraph::new(status_text).style(
-            Style::default()
-                .fg(Color::Black)
-                .bg(Color::Cyan)
-                .add_modifier(Modifier::BOLD),
-        );
+        let mut bar = vec![
+            Span::styled(" Rust-SQL ", th.accent().add_modifier(Modifier::REVERSED)),
+            Span::raw(format!("  {crumb}")),
+        ];
+        if !self.store.status.is_empty() {
+            bar.push(Span::styled(
+                format!("  ·  Status: {}", self.store.status),
+                th.muted(),
+            ));
+        }
+        let top_bar = Paragraph::new(Line::from(bar)).style(th.bar());
         f.render_widget(top_bar, chunks[0]);
 
         match &self.route {
@@ -54,39 +62,36 @@ impl TuiApp {
             .iter()
             .enumerate()
             .map(|(i, srv)| {
-                let prefix = if i == self.selected_server_idx {
-                    "▶ "
-                } else {
-                    "  "
-                };
+                let active = i == self.selected_server_idx;
                 let host = srv
                     .host
                     .as_deref()
                     .or(srv.database.as_deref())
                     .unwrap_or("localhost");
-                let line = format!("{prefix}{} [{}] ({})", srv.name, srv.client, host);
-                let style = if i == self.selected_server_idx {
-                    Style::default()
-                        .fg(Color::Yellow)
-                        .add_modifier(Modifier::BOLD)
+                let th = &self.theme;
+                let item = ListItem::new(Line::from(vec![
+                    Span::styled(if active { " ▌ " } else { "   " }, th.accent()),
+                    Span::styled(
+                        srv.name.clone(),
+                        Style::default().add_modifier(Modifier::BOLD),
+                    ),
+                    Span::styled(format!("  {}", srv.client), th.info()),
+                    Span::styled(format!("  {host}"), th.muted()),
+                ]));
+                if active {
+                    item.style(th.selected())
                 } else {
-                    Style::default()
-                };
-                ListItem::new(line).style(style)
+                    item
+                }
             })
             .collect();
 
-        let list = List::new(items).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(" Servers (/server/list) "),
-        );
+        let list = List::new(items).block(self.theme.panel(" Servers (/server/list) ", true));
         f.render_widget(list, area);
 
-        let shortcuts = Paragraph::new(
+        let shortcuts = Paragraph::new(self.theme.key_hints(
             " [Enter] Connect  [a] Add Server  [e] Edit Server  [d] Remove Server  [q] Quit",
-        )
-        .style(Style::default().fg(Color::Cyan));
+        ));
         f.render_widget(shortcuts, footer);
     }
 
@@ -109,30 +114,38 @@ impl TuiApp {
             .enumerate()
             .map(|(idx, (label, val))| {
                 let active = idx == self.form_field_idx;
-                let style = if active {
-                    Style::default()
-                        .fg(Color::Yellow)
-                        .add_modifier(Modifier::BOLD)
+                let th = &self.theme;
+                let marker = if active { " ▌ " } else { "   " };
+                let shown = if *label == "Password" {
+                    "•".repeat(val.chars().count())
                 } else {
-                    Style::default()
+                    (*val).to_string()
                 };
-                let marker = if active { "▶ " } else { "  " };
-                Line::from(vec![
-                    Span::styled(format!("{marker}{label}: "), style),
-                    Span::styled((*val).to_string(), style),
-                ])
+                let cursor = if active { "█" } else { "" };
+                let line = Line::from(vec![
+                    Span::styled(marker, th.accent()),
+                    Span::styled(format!("{label}: "), th.muted()),
+                    Span::styled(
+                        format!("{shown}{cursor}"),
+                        Style::default().add_modifier(Modifier::BOLD),
+                    ),
+                ]);
+                if active {
+                    line.style(th.selected())
+                } else {
+                    line
+                }
             })
             .collect();
 
-        let block = Paragraph::new(lines).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(" Save Server (/server/add) "),
-        );
+        let block =
+            Paragraph::new(lines).block(self.theme.panel(" Save Server (/server/add) ", true));
         f.render_widget(block, area);
 
-        let shortcuts = Paragraph::new(" [Tab/↑/↓] Next/Prev Field  [Enter] Save  [Esc] Cancel")
-            .style(Style::default().fg(Color::Cyan));
+        let shortcuts = Paragraph::new(
+            self.theme
+                .key_hints(" [Tab/↑/↓] Next/Prev Field  [Enter] Save  [Esc] Cancel"),
+        );
         f.render_widget(shortcuts, footer);
     }
 
@@ -154,16 +167,12 @@ impl TuiApp {
         let msg = Paragraph::new(format!(
             "\n  Are you sure you want to remove server '{name}'?\n\n  Press [y] to confirm or [n] / [Esc] to cancel."
         ))
-        .block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(" Remove Server "),
-        );
+        .block(self.theme.panel(" Remove Server ", true));
         f.render_widget(Clear, area);
         f.render_widget(msg, area);
 
-        let shortcuts = Paragraph::new(" [y] Confirm Remove  [n/Esc] Cancel")
-            .style(Style::default().fg(Color::Red));
+        let shortcuts = Paragraph::new(self.theme.key_hints(" [y] Confirm Remove  [n/Esc] Cancel"))
+            .style(self.theme.err());
         f.render_widget(shortcuts, footer);
     }
 
@@ -175,31 +184,26 @@ impl TuiApp {
             .iter()
             .enumerate()
             .map(|(i, db)| {
-                let prefix = if i == self.selected_db_idx {
-                    "▶ "
+                let active = i == self.selected_db_idx;
+                let item = ListItem::new(Line::from(vec![
+                    Span::styled(if active { " ▌ " } else { "   " }, self.theme.accent()),
+                    Span::raw(db.name.clone()),
+                ]));
+                if active {
+                    item.style(self.theme.selected())
                 } else {
-                    "  "
-                };
-                let style = if i == self.selected_db_idx {
-                    Style::default()
-                        .fg(Color::Yellow)
-                        .add_modifier(Modifier::BOLD)
-                } else {
-                    Style::default()
-                };
-                ListItem::new(format!("{prefix}{}", db.name)).style(style)
+                    item
+                }
             })
             .collect();
 
-        let list = List::new(items).block(
-            Block::default()
-                .borders(Borders::ALL)
-                .title(" Select Database "),
-        );
+        let list = List::new(items).block(self.theme.panel(" Select Database ", true));
         f.render_widget(list, area);
 
-        let shortcuts = Paragraph::new(" [Enter] Select Database  [Esc] Cancel")
-            .style(Style::default().fg(Color::Cyan));
+        let shortcuts = Paragraph::new(
+            self.theme
+                .key_hints(" [Enter] Select Database  [Esc] Cancel"),
+        );
         f.render_widget(shortcuts, footer);
     }
 }

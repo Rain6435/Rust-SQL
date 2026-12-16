@@ -61,6 +61,7 @@ export default defineConfig({
             { label: 'AST Safety & Read-Only Mode', slug: 'security/safety-and-readonly' },
             { label: 'Encryption & Keychain', slug: 'security/encryption-and-keychain' },
             { label: 'TLS & SSH Tunnels', slug: 'security/tls-and-ssh-tunnels' },
+            { label: 'Single Sign-On', slug: 'security/single-sign-on' },
             { label: 'Threat Model', slug: 'security/threat-model' },
           ],
         },

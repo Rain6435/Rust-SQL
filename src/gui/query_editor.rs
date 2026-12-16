@@ -1,7 +1,5 @@
 //! Multi-tab SQL query bar, code editor, inline parameter binding inputs, and action toolbar.
 
-use crate::core::params::{extract_query_parameters, ParamKind};
-use crate::gui::theme::badge_pill;
 use crate::gui::RustSqlGuiApp;
 use eframe::egui::{self, CornerRadius, FontId, Key, Margin, RichText, Stroke};
 
@@ -51,61 +49,7 @@ impl RustSqlGuiApp {
             .as_deref()
             .and_then(crate::gui::sql_highlight::extract_error_line);
 
-        if self.find_replace.open {
-            egui::Frame::new()
-                .fill(theme.bg_surface)
-                .stroke(Stroke::new(1.0, theme.border_hairline))
-                .corner_radius(CornerRadius::same(5))
-                .inner_margin(Margin::symmetric(8, 5))
-                .show(ui, |ui| {
-                    ui.horizontal(|ui| {
-                        ui.label(RichText::new("Find:").small().color(theme.text_muted));
-                        ui.add(
-                            egui::TextEdit::singleline(&mut self.find_replace.query)
-                                .desired_width(160.0),
-                        );
-                        ui.checkbox(&mut self.find_replace.case_sensitive, "Aa");
-                        ui.checkbox(&mut self.find_replace.use_regex, ".*");
-                        match self.find_replace.find_matches(&sql_text) {
-                            Ok(m) if !self.find_replace.query.is_empty() => {
-                                badge_pill(
-                                    ui,
-                                    &format!("{} matches", m.len()),
-                                    theme.accent_secondary,
-                                );
-                            }
-                            Err(e) => {
-                                ui.colored_label(theme.semantic_err, e);
-                            }
-                            _ => {}
-                        }
-                        if ui.small_button("Replace").clicked() {
-                            self.find_replace.show_replace = !self.find_replace.show_replace;
-                        }
-                        if ui.small_button("×").clicked() {
-                            self.find_replace.open = false;
-                        }
-                    });
-                    if self.find_replace.show_replace {
-                        ui.horizontal(|ui| {
-                            ui.label(RichText::new("Replace:").small().color(theme.text_muted));
-                            ui.add(
-                                egui::TextEdit::singleline(&mut self.find_replace.replacement)
-                                    .desired_width(160.0),
-                            );
-                            if ui.small_button("Replace All").clicked() {
-                                if let Ok((replaced, count)) =
-                                    self.find_replace.replace_all(&sql_text)
-                                {
-                                    sql_text = replaced;
-                                    self.store.status = format!("Replaced {count} occurrence(s)");
-                                }
-                            }
-                        });
-                    }
-                });
-            ui.add_space(4.0);
-        }
+        sql_text = self.render_find_replace_bar(ui, sql_text);
 
         let editor_stroke = if focused {
             Stroke::new(1.5, theme.accent_primary)
@@ -116,6 +60,9 @@ impl RustSqlGuiApp {
         let mut selection_slice: Option<String> = None;
         let line_count = sql_text.lines().count().max(1);
         let font_size = self.editor_font_size;
+        // Bound the editor: ~line-height per row, never more than 40% of the panel.
+        let editor_height = (line_count.max(8) as f32 * font_size * 1.4 + 16.0)
+            .min((ui.available_height() * 0.4).max(140.0));
         let theme_for_hl = theme;
         egui::Frame::new()
             .fill(theme.bg_surface)
@@ -123,6 +70,11 @@ impl RustSqlGuiApp {
             .corner_radius(CornerRadius::same(6))
             .inner_margin(Margin::same(8))
             .show(ui, |ui| {
+                egui::ScrollArea::vertical()
+                    .id_salt(("sql_editor_vscroll", qid))
+                    .max_height(editor_height)
+                    .auto_shrink([false, true])
+                    .show(ui, |ui| {
                 ui.horizontal_top(|ui| {
                     // Synchronized line-number gutter
                     let gutter: String = (1..=line_count)
@@ -185,6 +137,7 @@ impl RustSqlGuiApp {
                             .show(ui, draw_editor);
                     }
                 });
+                    });
             });
 
         if cursor.is_some() {
@@ -205,45 +158,7 @@ impl RustSqlGuiApp {
             self.apply_completion(ui.ctx(), editor_id, &sql_text, &label);
         }
 
-        let detected_params = extract_query_parameters(&query_tab.query);
-        if !detected_params.is_empty() {
-            egui::Frame::new()
-                .fill(theme.bg_surface)
-                .stroke(Stroke::new(1.0, theme.border_hairline))
-                .corner_radius(CornerRadius::same(5))
-                .inner_margin(Margin::symmetric(10, 6))
-                .show(ui, |ui| {
-                    ui.horizontal_wrapped(|ui| {
-                        badge_pill(ui, "PARAMS", theme.accent_secondary);
-                        for p_name in detected_params {
-                            ui.label(RichText::new(format!("{p_name} =")).monospace());
-                            let entry = self.store.query_params.entry(p_name.clone()).or_default();
-                            egui::ComboBox::from_id_salt(("param_kind", &p_name))
-                                .width(80.0)
-                                .selected_text(entry.kind.label())
-                                .show_ui(ui, |ui| {
-                                    for kind in ParamKind::ALL {
-                                        ui.selectable_value(&mut entry.kind, kind, kind.label());
-                                    }
-                                });
-                            match entry.kind {
-                                ParamKind::Null => {}
-                                ParamKind::Boolean => {
-                                    let mut on = entry.text.eq_ignore_ascii_case("true");
-                                    ui.checkbox(&mut on, "");
-                                    entry.text = on.to_string();
-                                }
-                                ParamKind::Text | ParamKind::Number => {
-                                    ui.add(
-                                        egui::TextEdit::singleline(&mut entry.text)
-                                            .desired_width(100.0),
-                                    );
-                                }
-                            }
-                        }
-                    });
-                });
-        }
+        self.render_param_bar(ui, &query_tab.query);
 
         ui.add_space(4.0);
         self.render_editor_action_bar(ui, qid, &query_tab, &client_key, allow_cancel);

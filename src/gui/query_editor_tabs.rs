@@ -1,9 +1,9 @@
 //! Multi-tab query strip, tab close/rename, and `+ Server` connection picker.
 
 use crate::gui::icons::{icon_only_button, IconKind};
-use crate::gui::theme::badge_pill;
+use crate::gui::tab_widget::{query_tab, TabSpec};
 use crate::gui::RustSqlGuiApp;
-use eframe::egui::{self, CornerRadius, Key, Margin, RichText, Stroke};
+use eframe::egui::{self, Key};
 
 impl RustSqlGuiApp {
     /// Requests closing tab `qid`, prompting if it has an open transaction and closing unused sessions.
@@ -57,7 +57,7 @@ impl RustSqlGuiApp {
         let saved_servers = self.store.servers.items.clone();
 
         ui.horizontal_wrapped(|ui| {
-            ui.spacing_mut().item_spacing = egui::vec2(6.0, 4.0);
+            ui.spacing_mut().item_spacing = egui::vec2(2.0, 4.0);
             for qid in query_ids {
                 let Some((q_name, q_client, q_srv_name, q_in_tx)) =
                     self.store.queries.queries_by_id.get(&qid).map(|q| {
@@ -85,63 +85,37 @@ impl RustSqlGuiApp {
                         self.renaming_tab_id = None;
                     }
                 } else {
-                    let tab_fill = if is_active {
-                        theme.bg_elevated
-                    } else {
-                        theme.bg_surface
-                    };
-                    let tab_stroke = if is_active {
-                        Stroke::new(1.2, theme.accent_primary)
-                    } else {
-                        Stroke::new(1.0, theme.border_hairline)
-                    };
-                    egui::Frame::new()
-                        .fill(tab_fill)
-                        .stroke(tab_stroke)
-                        .corner_radius(CornerRadius::same(4))
-                        .inner_margin(Margin::symmetric(8, 3))
-                        .show(ui, |ui| {
-                            ui.horizontal(|ui| {
-                                ui.spacing_mut().item_spacing.x = 5.0;
-                                if let Some(ref cli) = q_client {
-                                    badge_pill(ui, &cli.to_uppercase(), theme.dialect_color(cli));
-                                }
-                                if let Some(ref sname) = q_srv_name {
-                                    ui.label(RichText::new(sname).small().color(theme.text_muted));
-                                }
-                                if q_in_tx {
-                                    badge_pill(ui, "TX", theme.semantic_warn);
-                                }
-                                let label_color = if is_active {
-                                    theme.text_primary
-                                } else {
-                                    theme.text_muted
-                                };
-                                let btn = ui.add(
-                                    egui::Button::new(RichText::new(&q_name).color(label_color))
-                                        .frame(false),
-                                );
-                                if btn.clicked() {
-                                    self.store.select_query(qid);
-                                }
-                                if btn.double_clicked() {
-                                    self.renaming_tab_id = Some(qid);
-                                    self.rename_tab_buffer = q_name;
-                                }
-                                if ui
-                                    .add(
-                                        egui::Button::new(
-                                            RichText::new("×").small().color(theme.text_muted),
-                                        )
-                                        .frame(false),
-                                    )
-                                    .on_hover_text("Close tab (Ctrl+W)")
-                                    .clicked()
-                                {
-                                    self.request_close_tab(qid);
-                                }
-                            });
-                        });
+                    let multi_server = self
+                        .store
+                        .queries
+                        .queries_by_id
+                        .values()
+                        .filter_map(|q| q.server_name.as_deref())
+                        .collect::<std::collections::HashSet<_>>()
+                        .len()
+                        > 1;
+                    let ev = query_tab(
+                        ui,
+                        &theme,
+                        &TabSpec {
+                            id: qid,
+                            label: &q_name,
+                            client: q_client.as_deref(),
+                            server: q_srv_name.as_deref().filter(|_| multi_server),
+                            in_tx: q_in_tx,
+                            active: is_active,
+                        },
+                    );
+                    if ev.select {
+                        self.store.select_query(qid);
+                    }
+                    if ev.rename {
+                        self.renaming_tab_id = Some(qid);
+                        self.rename_tab_buffer = q_name;
+                    }
+                    if ev.close {
+                        self.request_close_tab(qid);
+                    }
                 }
             }
 

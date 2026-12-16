@@ -27,6 +27,8 @@ pub struct User {
     pub is_admin: bool,
     /// Creation time (RFC 3339, UTC).
     pub created_at: String,
+    /// How the account signs in: `local` (password) or `oidc` (single sign-on).
+    pub auth_provider: String,
 }
 
 fn user_from_row(row: &Row<'_>) -> rusqlite::Result<User> {
@@ -35,6 +37,7 @@ fn user_from_row(row: &Row<'_>) -> rusqlite::Result<User> {
         username: row.get(1)?,
         is_admin: row.get::<_, i64>(2)? != 0,
         created_at: row.get(3)?,
+        auth_provider: row.get(4)?,
     })
 }
 
@@ -81,7 +84,7 @@ fn dummy_hash() -> &'static str {
         .get_or_init(|| hash_password("dummy-password-for-timing-equalization").unwrap_or_default())
 }
 
-const USER_COLUMNS: &str = "id, username, is_admin, created_at";
+pub(super) const USER_COLUMNS: &str = "id, username, is_admin, created_at, auth_provider";
 
 impl AppDb {
     /// Creates a user after validating the username and password policy.
@@ -121,12 +124,20 @@ impl AppDb {
             conn.query_row(
                 &format!("SELECT {USER_COLUMNS}, password_hash FROM users WHERE username = ?1"),
                 [username],
-                |r| Ok((user_from_row(r)?, r.get::<_, String>(4)?)),
+                |r| Ok((user_from_row(r)?, r.get::<_, String>(5)?)),
             )
             .optional()?
         };
         match row {
-            Some((user, hash)) => Ok(verify_hash(password, &hash).then_some(user)),
+            Some((user, hash)) => {
+                // Single sign-on accounts have no password. Still do one verification so the
+                // response time does not reveal which names belong to SSO accounts.
+                let ok = user.auth_provider == "local" && verify_hash(password, &hash);
+                if !ok && user.auth_provider != "local" {
+                    let _ = verify_hash(password, dummy_hash());
+                }
+                Ok(ok.then_some(user))
+            }
             None => {
                 let _ = verify_hash(password, dummy_hash());
                 Ok(None)
@@ -204,9 +215,14 @@ impl AppDb {
         validate_password(password)?;
         let hash = hash_password(password)?;
         let n = self.conn()?.execute(
-            "UPDATE users SET password_hash = ?1 WHERE id = ?2",
+            "UPDATE users SET password_hash = ?1 WHERE id = ?2 AND auth_provider = 'local'",
             params![hash, id],
         )?;
+        if n == 0 && self.user_by_id(id)?.is_some() {
+            return Err(AppDbError::Invalid(
+                "This account signs in through single sign-on and has no password".into(),
+            ));
+        }
         if n == 0 {
             return Err(AppDbError::NotFound("User"));
         }

@@ -10,7 +10,7 @@ impl RustSqlGuiApp {
     pub(crate) fn render_erd_modal(&mut self, ctx: &egui::Context) {
         let theme = self.current_theme();
         if let Some(ref erd) = self.erd_modal_diagram.clone() {
-            egui::Window::new("Schema ER Diagram")
+            crate::gui::modal_window::modal_window(ctx, "Schema ER Diagram")
                 .collapsible(false)
                 .resizable(true)
                 .default_width(740.0)

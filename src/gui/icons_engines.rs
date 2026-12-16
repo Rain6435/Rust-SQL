@@ -12,8 +12,11 @@ pub fn engine_logo_ui(ui: &mut egui::Ui, client_key: &str, size: f32, theme: &Ap
     }
 }
 
-/// Paints a recognizable vector logo for each supported SQL engine inside `rect`.
+/// Paints the official brand logo for `client_key` inside `rect`, falling back to a vector mark.
 pub fn paint_engine_logo(painter: &egui::Painter, rect: Rect, client_key: &str, theme: &AppTheme) {
+    if super::engine_logos::paint_official_logo(painter, rect, client_key, theme) {
+        return;
+    }
     let r = rect.shrink(1.0);
     let w = r.width();
     let h = r.height();

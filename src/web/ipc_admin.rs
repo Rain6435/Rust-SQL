@@ -4,7 +4,7 @@
 //! Account and grant changes are audited with the target in `detail`.
 
 use crate::common::event::*;
-use crate::core::appdb::{AppDbError, AuditEvent, AuditKind};
+use crate::core::appdb::{AppDbError, AuditEvent, AuditFilter, AuditKind};
 use crate::core::servers;
 use crate::web::{str_arg, IpcCtx, IpcResponse};
 use serde_json::{json, Value};
@@ -20,6 +20,7 @@ const ADMIN_EVENTS: &[&str] = &[
     GRANTS_ADD,
     GRANTS_REMOVE,
     AUDIT_LIST,
+    AUDIT_KINDS,
 ];
 
 fn int_arg(args: &[Value], idx: usize) -> Result<i64, IpcResponse> {
@@ -146,8 +147,19 @@ async fn run(ctx: &IpcCtx<'_>, event: &str, args: &[Value]) -> Result<Value, Ipc
                 .and_then(Value::as_u64)
                 .unwrap_or(200)
                 .min(1000);
-            Ok(json!(db.list_audit(limit as u32).map_err(db_err)?))
+            let filter: AuditFilter = match args.get(1) {
+                Some(v) if !v.is_null() => serde_json::from_value(v.clone())
+                    .map_err(|e| IpcResponse::err(format!("Invalid audit filter: {e}")))?,
+                _ => AuditFilter::default(),
+            };
+            Ok(json!(db
+                .list_audit_filtered(&filter, limit as u32)
+                .map_err(db_err)?))
         }
+        AUDIT_KINDS => Ok(json!({
+            "eventTypes": AuditKind::ALL.iter().map(|k| k.as_str()).collect::<Vec<_>>(),
+            "outcomes": ["success", "failure", "denied"],
+        })),
         _ => Err(IpcResponse::err(format!("Unknown admin event: {event}"))),
     }
 }
