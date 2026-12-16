@@ -15,6 +15,9 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   table, schema-grouped table filter, inline errors, dark and high-contrast themes, responsive
   layout, Playwright smoke test. TUI: palette from the shared tokens, focus-aware panels, typed
   and right-aligned result columns, `NO_COLOR` and 256-colour support, `h` toggles system tables.
+- **Connection management (web, admins only).** Add, edit, test and delete saved connections from the
+  Connections page. Secrets stay write-only; new `SERVERS_TEST` event (audited as `connection_tested`).
+  Deleting a connection also removes its query policy.
 - **Query governance (web).** Per-connection policies: read-only, block destructive statements,
   block statement types, row cap. Enforced server-side on all execution paths for every account,
   audited (`policy_updated`, refused statements as `access_denied`). Fixes `DB_EXECUTE_PAGED`

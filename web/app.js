@@ -101,7 +101,14 @@
     try { servers = await ipc('SERVERS_GET_ALL'); } catch (e) { toast(e.message, 'error'); return; }
     const page = el('div', { class: 'page' });
     const list = el('div', { id: 'server-list', class: 'server-list' });
-    page.append(el('h1', {}, 'Connections'), list);
+    const head = el('div', { class: 'toolbar' });
+    head.append(el('h1', {}, 'Connections'), el('span', { class: 'spacer' }));
+    if (isAdmin) {
+      const add = el('button', { type: 'button', class: 'primary', 'data-testid': 'add-connection' }, 'Add connection');
+      add.onclick = () => window.rustSqlAdmin.openServerForm(null, loadServers);
+      head.appendChild(add);
+    }
+    page.append(head, list);
     $('main-area').replaceChildren(page);
     if (!servers.length) list.appendChild(el('div', { class: 'empty' }, 'No saved connections have been shared with you.'));
     for (const srv of servers) {
@@ -111,7 +118,13 @@
       const info = el('div', { class: 'meta' });
       info.append(el('div', { class: 'name', 'data-testid': 'server-name' }, srv.name),
         el('div', { class: 'addr', 'data-testid': 'server-meta' }, meta));
-      card.append(el('span', { class: 'engine-badge' }, srv.client || 'db'), info, btn);
+      card.append(el('span', { class: 'engine-badge' }, srv.client || 'db'), info);
+      if (isAdmin) {
+        const edit = el('button', { type: 'button', 'aria-label': `Edit ${srv.name}`, 'data-testid': 'edit-connection' }, 'Edit');
+        edit.onclick = () => window.rustSqlAdmin.openServerForm(srv, loadServers);
+        card.appendChild(edit);
+      }
+      card.appendChild(btn);
       btn.onclick = async () => {
         btn.disabled = true; btn.textContent = 'Connecting…';
         try { await connectServer(srv); } catch (e) { toast(e.message, 'error'); }

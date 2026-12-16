@@ -94,6 +94,14 @@ await step('admins can open query policies (skipped for regular users)', async (
   await page.waitForSelector('#server-list');
 });
 
+await step('admins can open the connection form (skipped for regular users)', async () => {
+  if (!(await page.locator('#admin-nav').isVisible())) return;
+  await page.click('[data-testid=add-connection]');
+  await page.waitForSelector('dialog[open] #srv-name');
+  await page.keyboard.press('Escape');
+  await page.waitForSelector('dialog[open]', { state: 'detached' });
+});
+
 await step('signs out', async () => {
   await page.click('#logout-btn');
   await page.waitForSelector('#login-form');

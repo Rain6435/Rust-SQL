@@ -50,7 +50,7 @@ textarea, input { accent-color: var(--accent); }
 .page { flex: 1; padding: var(--space-5); overflow: auto; }
 .page h1 { font-size: 16px; margin: 0 0 var(--space-4); }
 .toolbar { display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; margin-block-end: var(--space-4); }
-.server-list { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(min(320px, 100%), 1fr)); }
+.server-list { display: grid; gap: var(--space-3); grid-template-columns: repeat(auto-fill, minmax(min(440px, 100%), 1fr)); }
 .server-card { display: flex; align-items: center; gap: var(--space-4); padding: var(--space-4);
   background: var(--bg-surface); border: 1px solid var(--border-hairline); border-radius: var(--radius-lg); }
 .server-card .meta { flex: 1; min-inline-size: 0; }
@@ -201,3 +201,8 @@ dialog:has(fieldset) { inline-size: min(640px, calc(100vw - 32px)); }
 .policy-part { margin-inline-end: var(--space-2); }
 .policy-chip { margin-inline-start: var(--space-3); align-self: center; }
 .type-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--space-2) var(--space-4); }
+
+/* Connection form */
+.conn-grid { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3) var(--space-4); }
+@media (max-width: 520px) { .conn-grid { grid-template-columns: 1fr; } }
+.server-card button[data-testid="edit-connection"] { margin-inline-start: auto; }

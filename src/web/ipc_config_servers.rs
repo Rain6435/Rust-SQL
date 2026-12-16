@@ -163,6 +163,14 @@ async fn remove_server(ctx: &IpcCtx<'_>, args: &[Value]) -> IpcResponse {
     if let Err(e) = ctx.app.db.remove_grants_for_connection(&id) {
         return IpcResponse::err(e.to_string());
     }
+    // A policy for a connection that no longer exists would only linger.
+    let _ = ctx.app.db.set_policy(
+        &crate::core::appdb::ConnectionPolicy {
+            connection_id: id.clone(),
+            ..Default::default()
+        },
+        None,
+    );
     ctx.app
         .audit(AuditEvent::new(AuditKind::ConnectionDeleted, &ctx.actor()).connection(id));
     IpcResponse::success(Value::Null)
