@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [2.2.0] - 2026-12-16
+
 ### Changed
 - **Enterprise UI rework.** Shared design tokens (light, dark, high-contrast; compact or comfortable
   density) across the desktop GUI, web UI and TUI. Desktop: new shell, typed results grid with cell

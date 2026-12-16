@@ -1,7 +1,7 @@
 {
   "name": "rust-sql-docs",
   "type": "module",
-  "version": "2.1.4",
+  "version": "2.2.0",
   "private": true,
   "scripts": {
     "dev": "astro dev",
