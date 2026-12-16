@@ -20,7 +20,7 @@ impl AppTheme {
         v.window_fill = self.bg_surface;
         v.extreme_bg_color = self.bg_canvas;
         v.faint_bg_color = self.table_stripe;
-        v.code_bg_color = self.bg_canvas;
+        v.code.bg_color = self.bg_canvas;
         v.hyperlink_color = self.accent_secondary;
         v.warn_fg_color = self.semantic_warn;
         v.error_fg_color = self.semantic_err;
