@@ -8,6 +8,7 @@
 pub mod assets;
 pub mod assets_editor;
 pub mod auth;
+pub mod governance;
 pub mod ipc_admin;
 pub mod ipc_config_servers;
 pub mod ipc_db_complete;
@@ -133,6 +134,9 @@ pub async fn dispatch_ipc_event(ctx: &IpcCtx<'_>, req: IpcRequest) -> IpcRespons
     let args = &req.args;
 
     if let Some(resp) = ipc_admin::handle_admin_ipc(ctx, event, args).await {
+        return resp;
+    }
+    if let Some(resp) = governance::handle_policy_ipc(ctx, event, args).await {
         return resp;
     }
     if let Some(resp) = ipc_config_servers::handle_config_servers_ipc(ctx, event, args).await {

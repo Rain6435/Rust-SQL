@@ -196,3 +196,8 @@ dialog:has(fieldset) { inline-size: min(640px, calc(100vw - 32px)); }
 .grid td.center { text-align: center; }
 .pill:not(.ok):not(.bad) { color: var(--text-muted); }
 .page .table-wrapper { flex: none; min-block-size: 0; }
+
+/* Query policies */
+.policy-part { margin-inline-end: var(--space-2); }
+.policy-chip { margin-inline-start: var(--space-3); align-self: center; }
+.type-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: var(--space-2) var(--space-4); }

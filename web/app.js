@@ -207,6 +207,17 @@
     $('exec-btn').onclick = run;
     $('editor-box').addEventListener('keydown', (ev) => { if (ev.ctrlKey && ev.key === 'Enter') { ev.preventDefault(); run(); } });
     window.rustSqlEditor.attach(db, tables);
+    showPolicyChip();
+  }
+
+  /* Tells the user which governance rules apply to this connection. */
+  async function showPolicyChip() {
+    try {
+      const cur = await ipc('POLICY_CURRENT');
+      if (!cur.policy) return;
+      const chip = el('span', { class: 'pill ok policy-chip', 'data-testid': 'policy-chip', title: 'Set by an administrator and enforced on the server' }, 'Policy: ' + cur.summary);
+      $('exec-btn').after(chip);
+    } catch (_) { /* the chip is informational only */ }
   }
 
   function showQueryError(message) {
@@ -243,6 +254,13 @@
     setConnectionMode(null);
     await window.rustSqlAdmin.showUsers($('main-area'), $('whoami').textContent);
   }
+  async function showPolicies() {
+    $('breadcrumb').textContent = '';
+    markNav('nav-policies');
+    setConnectionMode(null);
+    await window.rustSqlAdmin.showPolicies($('main-area'));
+  }
+  $('nav-policies').onclick = showPolicies;
   $('nav-users').onclick = showUsers;
   $('nav-audit').onclick = showAuditLog;
   $('nav-connections').onclick = loadServers;

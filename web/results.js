@@ -143,7 +143,10 @@
         a.click();
         URL.revokeObjectURL(a.href);
       };
-      meta.append(count, el('span', {}, `${opts.ms} ms`), filter, copy, save);
+      meta.append(count, el('span', {}, `${opts.ms} ms`));
+      const limit = r.truncatedTo || (index === 0 && data.truncatedTo);
+      if (limit) meta.appendChild(el('span', { class: 'pill bad', 'data-testid': 'truncated' }, `Limited to ${limit.toLocaleString()} rows by policy`));
+      meta.append(filter, copy, save);
       container.append(meta, grid.wrap);
       if (index === 0 && data.page) attachPaging(container, grid, data, opts);
     });
@@ -153,9 +156,9 @@
   function attachPaging(container, grid, data, opts) {
     const info = el('div', { 'data-testid': 'page-info', class: 'result-meta' });
     const more = el('button', { 'data-testid': 'load-more', type: 'button' }, 'Load more');
-    let next = data.page.next, loaded = data.results[0].rows.length;
+    let next = data.page.next, loaded = data.results[0].rows.length, limited = data.truncatedTo || 0;
     const show = () => {
-      info.textContent = `Rows loaded: ${loaded} (page size ${data.page.cursor.pageSize})` + (next ? '' : ', all rows loaded');
+      info.textContent = `Rows loaded: ${loaded} (page size ${data.page.cursor.pageSize})` + (next ? '' : limited ? `, row limit of ${limited.toLocaleString()} reached (policy)` : ', all rows loaded');
       more.hidden = !next;
     };
     more.onclick = async () => {
@@ -165,6 +168,7 @@
         grid.append(page.results[0].rows);
         loaded += page.results[0].rows.length;
         next = page.page && page.page.next;
+        if (page.truncatedTo) limited = page.truncatedTo;
         show();
       } catch (e) { opts.toast(e.message, 'error'); }
       more.disabled = false;

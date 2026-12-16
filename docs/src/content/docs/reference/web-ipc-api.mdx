@@ -84,4 +84,7 @@ When an unknown or >180-day SSH bastion key blocks `DB_CONNECT`, `ok` is `false`
 | `USERS_LIST`, `USERS_CREATE`, `USERS_DELETE`, `USERS_SET_ADMIN`, `USERS_SET_PASSWORD`, `USERS_REVOKE_SESSIONS` | **Admin only** | User lifecycle (`rust-sql.db`); password changes revoke sessions |
 | `GRANTS_LIST`, `GRANTS_ADD`, `GRANTS_REMOVE` | **Admin only** | `(userId, connectionId)` grant management |
 | `AUDIT_LIST` | **Admin only** | `(limit?, filter?)` — newest audit events up to `1000`. `filter` is an object with optional `eventType`, `outcome`, `username` (exact), `search` (literal text in detail, user, IP, or connection ID), `since` / `until` (RFC 3339), and `beforeId` (return only older rows, for paging) |
+| `POLICY_LIST` | **Admin only** | `()` — `{ policies, statementTypes }`: every stored connection policy and the statement types that can be blocked |
+| `POLICY_SET` | **Admin only** | `(policy)` — sets one connection's policy `{ connectionId, readOnly, blockDestructive, blockedStatements, maxRows }`; a policy that restricts nothing removes it. Audited as `policy_updated` |
+| `POLICY_CURRENT` | Authenticated | `()` — `{ policy, summary }` for the session's connected server, or `policy: null` |
 | `AUDIT_KINDS` | **Admin only** | `()` — `{ eventTypes, outcomes }` the audit log can contain |

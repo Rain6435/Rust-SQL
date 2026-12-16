@@ -6,6 +6,7 @@
 
 pub mod editor;
 pub mod fake_pg;
+pub mod governance;
 
 use axum::body::Body;
 use axum::extract::connect_info::MockConnectInfo;

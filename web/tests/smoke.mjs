@@ -86,6 +86,14 @@ await step('admins can open users and access (skipped for regular users)', async
   await page.waitForSelector('#server-list');
 });
 
+await step('admins can open query policies (skipped for regular users)', async () => {
+  if (!(await page.locator('#admin-nav').isVisible())) return;
+  await page.click('[data-testid=nav-policies]');
+  await page.waitForSelector('[data-testid=policies-view]');
+  await page.click('#nav-connections');
+  await page.waitForSelector('#server-list');
+});
+
 await step('signs out', async () => {
   await page.click('#logout-btn');
   await page.waitForSelector('#login-form');

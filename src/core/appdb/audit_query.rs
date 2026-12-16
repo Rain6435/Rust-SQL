@@ -7,7 +7,7 @@ use serde::Deserialize;
 
 impl AuditKind {
     /// Every kind, in the order the viewer lists them.
-    pub const ALL: [AuditKind; 17] = [
+    pub const ALL: [AuditKind; 18] = [
         AuditKind::Login,
         AuditKind::LoginFailed,
         AuditKind::LoginRateLimited,
@@ -25,6 +25,7 @@ impl AuditKind {
         AuditKind::QueryExecuted,
         AuditKind::HostKeyApproved,
         AuditKind::HostKeyDeleted,
+        AuditKind::PolicyUpdated,
     ];
 }
 

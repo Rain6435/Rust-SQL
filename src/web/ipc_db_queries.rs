@@ -10,12 +10,12 @@
 
 use crate::common::event::*;
 use crate::core::export::export_query_result_to_string;
+use crate::web::governance::{capped, guard};
+use crate::web::ipc_db_readonly::db_table_schema;
 use crate::web::ipc_policy::{QUERY_ADMIN_EVENTS, QUERY_CONNECTION_EVENTS};
 use crate::web::query_audit::{audit_query_results, audit_statement};
 use crate::web::{params_arg, str_arg, IpcCtx, IpcResponse};
 use serde_json::{Map, Value};
-
-use crate::web::ipc_db_readonly::db_table_schema;
 
 /// Handles query execution, script generation, and export IPC events, returning `None` if unhandled.
 pub async fn handle_db_queries_ipc(
@@ -44,7 +44,7 @@ pub async fn handle_db_queries_ipc(
             let database = str_arg(args, 0).unwrap_or_default();
             let query_id = args.get(1).and_then(|v| v.as_u64()).unwrap_or(1);
             let query_text = str_arg(args, 2).unwrap_or_default();
-            if let Some(r) = crate::web::ipc_db_readonly::check_web_read_only(state, &query_text) {
+            if let Some(r) = guard(ctx, &conn_id, &query_text).await {
                 return Some(r);
             }
             let params = match params_arg(args, 3) {
@@ -72,14 +72,14 @@ pub async fn handle_db_queries_ipc(
             let result = db.execute_cancellable_query(query_id).await;
             audit_query_results(ctx, &conn_id, &result);
             match result {
-                Ok(res) => IpcResponse::success(res),
+                Ok(res) => IpcResponse::success(capped(ctx, &conn_id, res)),
                 Err(e) => IpcResponse::err(e),
             }
         }
         DB_EXECUTE_QUERY => {
             let database = str_arg(args, 0).unwrap_or_default();
             let query_text = str_arg(args, 1).unwrap_or_default();
-            if let Some(r) = crate::web::ipc_db_readonly::check_web_read_only(state, &query_text) {
+            if let Some(r) = guard(ctx, &conn_id, &query_text).await {
                 return Some(r);
             }
             let params = match params_arg(args, 2) {
@@ -92,7 +92,7 @@ pub async fn handle_db_queries_ipc(
                 .await;
             audit_query_results(ctx, &conn_id, &result);
             match result {
-                Ok(res) => IpcResponse::success(res),
+                Ok(res) => IpcResponse::success(capped(ctx, &conn_id, res)),
                 Err(e) => IpcResponse::err(e),
             }
         }
@@ -191,6 +191,9 @@ pub async fn handle_db_queries_ipc(
             }
         }
         DB_TRUNCATE_ALL_TABLES => {
+            if let Some(r) = guard(ctx, &conn_id, "TRUNCATE TABLE all_tables").await {
+                return Some(r);
+            }
             let database = str_arg(args, 0).unwrap_or_default();
             let schema = str_arg(args, 1);
             let db = state.db.lock().await;

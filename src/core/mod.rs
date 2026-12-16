@@ -17,6 +17,7 @@ pub mod explain_plan;
 pub mod explain_text;
 pub mod export;
 pub mod filters;
+pub mod governance;
 pub mod grid_edit;
 pub mod history;
 pub mod import;
