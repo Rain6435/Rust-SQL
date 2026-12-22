@@ -16,6 +16,7 @@ dependencies = [
  "crossterm",
  "csv",
  "dirs",
+ "ed25519-dalek",
  "eframe",
  "egui",
  "egui_extras",

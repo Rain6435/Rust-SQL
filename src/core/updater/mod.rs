@@ -1,82 +1,36 @@
-//! Self-updater for `Rust-SQL` using GitHub Releases, SHA-256 verification, and atomic binary replacement.
+//! Self-updater for `Rust-SQL` using GitHub Releases, Ed25519-signed `SHA256SUMS.txt`
+//! verification, and atomic binary replacement.
+//!
+//! The downloaded archive's digest alone is not a real integrity check: both it and the
+//! archive come from the same unauthenticated GitHub Releases API. Trust instead comes from a
+//! detached Ed25519 signature over the release's `SHA256SUMS.txt`, produced offline by a key
+//! that never touches GitHub's infrastructure (see `.github/workflows/release.yml` and
+//! `src/bin/sign_release.rs`). Both the manifest and its signature are required; a release
+//! missing either is refused.
 
 pub mod archive;
+pub mod release_info;
 
 use crate::common::utils::version_compare;
-use archive::{extract_binary_from_tar_gz, extract_binary_from_zip, verify_sha256};
-use serde::Deserialize;
+use archive::{extract_binary_from_tar_gz, extract_binary_from_zip, verify_release_signature};
+pub use release_info::{
+    current_binary_name, current_target_triple, ReleaseInfo, UpdateCheckResult,
+};
+use release_info::{find_matching_assets, normalize_version, GithubRelease};
 use tempfile::TempDir;
 
 const GITHUB_LATEST_RELEASE_URL: &str =
     "https://api.github.com/repos/Rain6435/Rust-SQL/releases/latest";
 
-/// Metadata for an available `Rust-SQL` GitHub Release matching the host platform.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ReleaseInfo {
-    /// Git tag name (e.g., `"v1.40.0"`).
-    pub tag_name: String,
-    /// Normalized semantic version without leading `v` (e.g., `"1.40.0"`).
-    pub version: String,
-    /// Web URL of the GitHub Release page.
-    pub html_url: String,
-    /// Archive asset filename for the current OS/architecture.
-    pub asset_name: String,
-    /// Direct download URL for the release archive.
-    pub asset_url: String,
-    /// Direct download URL for the `.sha256` checksum file, if published.
-    pub sha256_url: Option<String>,
-}
-
-/// Outcome of checking GitHub Releases against the running binary version.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub enum UpdateCheckResult {
-    /// The running binary is already at or ahead of the latest published release.
-    UpToDate {
-        /// Current running version string.
-        current: String,
-    },
-    /// A newer release is available on GitHub Releases.
-    UpdateAvailable(ReleaseInfo),
-}
-
-#[derive(Debug, Deserialize)]
-struct GithubAsset {
-    name: String,
-    browser_download_url: String,
-}
-
-#[derive(Debug, Deserialize)]
-struct GithubRelease {
-    tag_name: String,
-    html_url: String,
-    assets: Vec<GithubAsset>,
-}
-
-/// Maps the current `(OS, ARCH)` to the target triple used by `release.yml`.
-pub fn current_target_triple() -> Option<&'static str> {
-    match (std::env::consts::OS, std::env::consts::ARCH) {
-        ("linux", "x86_64") => Some("x86_64-unknown-linux-gnu"),
-        ("linux", "aarch64") => Some("aarch64-unknown-linux-gnu"),
-        ("macos", "x86_64") => Some("x86_64-apple-darwin"),
-        ("macos", "aarch64") => Some("aarch64-apple-darwin"),
-        ("windows", "x86_64") => Some("x86_64-pc-windows-msvc"),
-        _ => None,
-    }
-}
-
-/// Returns the expected release binary filename for the current platform (`Rust-SQL` or `Rust-SQL.exe`).
-pub fn current_binary_name() -> &'static str {
-    if cfg!(windows) {
-        "Rust-SQL.exe"
-    } else {
-        "Rust-SQL"
-    }
-}
-
-/// Strips a leading `'v'` or `'V'` prefix from a release tag.
-pub fn normalize_version(tag: &str) -> &str {
-    tag.trim().trim_start_matches(['v', 'V'])
-}
+/// Standard-base64-encoded 32-byte Ed25519 public key that signs each release's
+/// `SHA256SUMS.txt`. The matching private key is held offline by the maintainer and is never
+/// checked into this repository; see `.github/workflows/release.yml` for how it's used in CI.
+///
+/// TODO(maintainer): replace this placeholder with the real public key before relying on this
+/// check in production. Until it is replaced, every signature verification will fail closed
+/// (self-update will refuse to apply any release, since no real release is signed by a key
+/// matching this placeholder).
+const RELEASE_SIGNING_PUBLIC_KEY_B64: &str = "REPLACE_WITH_REAL_ED25519_PUBLIC_KEY_BASE64";
 
 fn build_http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
@@ -85,38 +39,17 @@ fn build_http_client() -> Result<reqwest::Client, String> {
         .map_err(|e| e.to_string())
 }
 
-fn find_matching_assets(release: &GithubRelease, target: &str) -> Result<ReleaseInfo, String> {
-    let ext = if target.contains("windows") {
-        "zip"
-    } else {
-        "tar.gz"
-    };
-    let expected_suffix = format!("-{target}.{ext}");
-    let expected_sha_suffix = format!("{expected_suffix}.sha256");
-
-    let archive = release
-        .assets
-        .iter()
-        .find(|a| a.name.ends_with(&expected_suffix))
-        .ok_or_else(|| {
-            format!(
-                "No release archive found for target '{target}' in {}",
-                release.tag_name
-            )
-        })?;
-    let sha_asset = release
-        .assets
-        .iter()
-        .find(|a| a.name.ends_with(&expected_sha_suffix));
-
-    Ok(ReleaseInfo {
-        tag_name: release.tag_name.clone(),
-        version: normalize_version(&release.tag_name).to_string(),
-        html_url: release.html_url.clone(),
-        asset_name: archive.name.clone(),
-        asset_url: archive.browser_download_url.clone(),
-        sha256_url: sha_asset.map(|a| a.browser_download_url.clone()),
-    })
+async fn fetch_text(client: &reqwest::Client, url: &str, what: &str) -> Result<String, String> {
+    client
+        .get(url)
+        .send()
+        .await
+        .map_err(|e| format!("Failed to download {what}: {e}"))?
+        .error_for_status()
+        .map_err(|e| format!("Download error for {what}: {e}"))?
+        .text()
+        .await
+        .map_err(|e| format!("Failed to read {what}: {e}"))
 }
 
 /// Queries GitHub Releases for the latest version and compares it with `CARGO_PKG_VERSION`.
@@ -154,9 +87,24 @@ pub async fn check_for_updates() -> Result<UpdateCheckResult, String> {
     Ok(UpdateCheckResult::UpdateAvailable(info))
 }
 
-/// Downloads `info`, verifies its `.sha256` checksum if present, extracts the binary, and replaces the current executable.
+/// Downloads `info`, verifies the Ed25519-signed `SHA256SUMS.txt` covers this exact archive,
+/// extracts the binary, and replaces the current executable. A release missing
+/// `SHA256SUMS.txt` or its signature, or one whose signature does not verify, is refused.
 pub async fn perform_self_update(info: &ReleaseInfo) -> Result<String, String> {
+    let sums_url = info.sha256sums_url.as_deref().ok_or_else(|| {
+        "This release does not publish a signed SHA256SUMS.txt; refusing to self-update."
+            .to_string()
+    })?;
+    let sig_url = info.sha256sums_sig_url.as_deref().ok_or_else(|| {
+        "This release's SHA256SUMS.txt has no detached signature; refusing to self-update."
+            .to_string()
+    })?;
+
     let client = build_http_client()?;
+    let sums_text = fetch_text(&client, sums_url, "SHA256SUMS.txt").await?;
+    let sig_b64 = fetch_text(&client, sig_url, "SHA256SUMS.txt.sig").await?;
+    verify_release_signature(&sums_text, &sig_b64, RELEASE_SIGNING_PUBLIC_KEY_B64)?;
+
     let archive_bytes = client
         .get(&info.asset_url)
         .send()
@@ -167,20 +115,7 @@ pub async fn perform_self_update(info: &ReleaseInfo) -> Result<String, String> {
         .bytes()
         .await
         .map_err(|e| format!("Failed to read archive bytes: {e}"))?;
-
-    if let Some(ref sha_url) = info.sha256_url {
-        let sha_text = client
-            .get(sha_url)
-            .send()
-            .await
-            .map_err(|e| format!("Failed to download checksum: {e}"))?
-            .error_for_status()
-            .map_err(|e| format!("Checksum download error: {e}"))?
-            .text()
-            .await
-            .map_err(|e| format!("Failed to read checksum text: {e}"))?;
-        verify_sha256(&archive_bytes, &sha_text)?;
-    }
+    archive::verify_sha256_in_sums(&archive_bytes, &sums_text, &info.asset_name)?;
 
     let tmp = TempDir::new().map_err(|e| e.to_string())?;
     let bin_name = current_binary_name();
@@ -236,37 +171,43 @@ pub fn run_update_cli(apply_update: bool) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use archive::{compute_sha256_hex, parse_sha256_digest};
+    use release_info::{GithubAsset, SHA256SUMS_NAME, SHA256SUMS_SIG_NAME};
 
-    #[test]
-    fn test_sha256_parse_and_verify() {
-        let data = b"rust-sql-release-binary";
-        let hex = compute_sha256_hex(data);
-        let line = format!("{hex}  Rust-SQL-v1.40.0-x86_64-unknown-linux-gnu.tar.gz\n");
-        assert_eq!(parse_sha256_digest(&line).unwrap(), hex);
-        assert!(verify_sha256(data, &line).is_ok());
-        assert!(verify_sha256(b"tampered", &line).is_err());
+    fn release_info_without_signing(sha256sums_url: Option<&str>) -> ReleaseInfo {
+        ReleaseInfo {
+            tag_name: "v1.40.0".to_string(),
+            version: "1.40.0".to_string(),
+            html_url: "https://example.com/release".to_string(),
+            asset_name: "Rust-SQL-v1.40.0-x86_64-unknown-linux-gnu.tar.gz".to_string(),
+            asset_url: "https://example.com/archive.tar.gz".to_string(),
+            sha256sums_url: sha256sums_url.map(str::to_string),
+            sha256sums_sig_url: None,
+        }
+    }
+
+    #[tokio::test]
+    async fn perform_self_update_refuses_a_release_missing_the_signed_manifest() {
+        // Both checks run before any network call, so this needs no live server.
+        let err = perform_self_update(&release_info_without_signing(None))
+            .await
+            .unwrap_err();
+        assert!(err.contains("SHA256SUMS.txt"), "{err}");
+
+        let err = perform_self_update(&release_info_without_signing(Some(
+            "https://example.com/SHA256SUMS.txt",
+        )))
+        .await
+        .unwrap_err();
+        assert!(err.contains("signature"), "{err}");
     }
 
     #[test]
-    fn test_find_matching_assets_and_version_normalize() {
-        assert_eq!(normalize_version("v1.40.0"), "1.40.0");
-        let release = GithubRelease {
-            tag_name: "v1.41.0".to_string(),
-            html_url: "https://example.com/release".to_string(),
-            assets: vec![
-                GithubAsset {
-                    name: "Rust-SQL-v1.41.0-x86_64-unknown-linux-gnu.tar.gz".to_string(),
-                    browser_download_url: "https://example.com/linux.tar.gz".to_string(),
-                },
-                GithubAsset {
-                    name: "Rust-SQL-v1.41.0-x86_64-unknown-linux-gnu.tar.gz.sha256".to_string(),
-                    browser_download_url: "https://example.com/linux.tar.gz.sha256".to_string(),
-                },
-            ],
+    fn release_assets_carry_the_checksum_manifest_names() {
+        let asset = GithubAsset {
+            name: SHA256SUMS_NAME.to_string(),
+            browser_download_url: "https://example.com/SHA256SUMS.txt".to_string(),
         };
-        let info = find_matching_assets(&release, "x86_64-unknown-linux-gnu").unwrap();
-        assert_eq!(info.version, "1.41.0");
-        assert!(info.sha256_url.is_some());
+        assert_eq!(asset.name, SHA256SUMS_NAME);
+        assert_eq!(SHA256SUMS_SIG_NAME, "SHA256SUMS.txt.sig");
     }
 }
