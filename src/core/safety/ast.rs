@@ -4,6 +4,9 @@
 //! statements `sqlparser` parses but this module does not recognize, is a modification.
 
 use crate::core::safety::pragma::pragma_verdict;
+use crate::core::safety::session_toggle::{
+    contains_read_only_toggle, READ_ONLY_SETTING, READ_ONLY_TOGGLE_FUNCTION_NAME,
+};
 use crate::core::safety::{RiskLevel, StatementAccess};
 use crate::core::sql_identifier::StatementKind as K;
 use sqlparser::ast::{
@@ -115,6 +118,16 @@ fn schema_change(kind: K, risk: RiskLevel) -> Verdict {
 
 /// Classifies one parsed statement.
 pub(crate) fn inspect(stmt: &Statement) -> Verdict {
+    if contains_read_only_toggle(stmt) {
+        return Verdict::flagged(
+            K::Set,
+            RiskLevel::Critical,
+            format!(
+                "This statement calls {READ_ONLY_TOGGLE_FUNCTION_NAME}('{READ_ONLY_SETTING}', \
+                 ...), which can turn off Read-Only mode for the rest of this session."
+            ),
+        );
+    }
     match stmt {
         Statement::Query(q) => inspect_query(q),
         Statement::Insert(i) if i.replace_into => Verdict::write(K::Replace),
@@ -148,17 +161,28 @@ pub(crate) fn inspect(stmt: &Statement) -> Verdict {
         Statement::AlterIndex { .. } => schema_change(K::AlterIndex, RiskLevel::Warning),
         Statement::AlterSchema(_) => schema_change(K::AlterSchema, RiskLevel::Warning),
         Statement::Explain {
-            analyze, statement, ..
+            analyze,
+            statement,
+            options,
+            ..
         } => {
+            // Postgres's parenthesized `EXPLAIN (ANALYZE, ...)` syntax sets `options`, not the
+            // legacy `analyze` flag (which only `EXPLAIN ANALYZE ...` without parens sets).
+            let runs_statement = *analyze
+                || options.as_ref().is_some_and(|opts| {
+                    opts.iter()
+                        .any(|o| o.name.value.eq_ignore_ascii_case("analyze"))
+                });
             let inner = inspect(statement);
-            if !*analyze || inner.access == StatementAccess::ReadOnly {
+            if !runs_statement || inner.access == StatementAccess::ReadOnly {
                 return Verdict::read(K::Explain);
             }
             Verdict {
                 kind: K::Explain,
                 reason: inner
                     .reason
-                    .map(|r| format!("EXPLAIN ANALYZE executes the statement. {r}")),
+                    .map(|r| format!("EXPLAIN ANALYZE executes the statement. {r}"))
+                    .or_else(|| Some("EXPLAIN ANALYZE executes the statement.".to_string())),
                 ..inner
             }
         }
@@ -213,6 +237,16 @@ pub(crate) fn inspect(stmt: &Statement) -> Verdict {
         Statement::CreateFunction(_) => Verdict::write(K::CreateFunction),
         Statement::CreateProcedure { .. } => Verdict::write(K::CreateProcedure),
         Statement::CreateTrigger(_) => Verdict::write(K::CreateTrigger),
-        _ => Verdict::write(K::Unknown),
+        // Fail closed: a statement `sqlparser` accepts but this module does not explicitly
+        // classify (for example SQLite's `ATTACH DATABASE`/`DETACH DATABASE`, or any future
+        // statement type) is treated the same as one that failed to parse at all.
+        _ => Verdict::flagged(
+            K::Unknown,
+            RiskLevel::Critical,
+            "This statement is not recognized by the safety analyzer (this includes SQLite's \
+             ATTACH/DETACH DATABASE and VACUUM INTO), so it is treated as a destructive \
+             modification."
+                .to_string(),
+        ),
     }
 }

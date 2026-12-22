@@ -14,8 +14,10 @@ use crate::core::sql_identifier::identify;
 use async_trait::async_trait;
 use mysql_async::prelude::*;
 use mysql_async::{OptsBuilder, Pool, Row, SslOpts, Value as MyVal};
+use std::future::Future;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 
 /// Live MySQL / MariaDB connection pool and metadata state.
 #[derive(Clone)]
@@ -156,16 +158,20 @@ impl LiveMysql {
             .map(|s| s.statement_type.to_string())
             .unwrap_or_else(|| "SELECT".to_string());
 
-        let rows_res: Result<Vec<Row>, mysql_async::Error> = if params.is_empty() {
-            conn.query(query_text).await
+        // `SET SESSION MAX_EXECUTION_TIME` only bounds a top-level `SELECT`; `SLEEP()` and
+        // non-`SELECT` statements ignore it. The `tokio::time::timeout` below is the real
+        // enforcement: it covers every statement, and on expiry cancels the query server-side
+        // with `KILL QUERY` the same way a user-initiated cancel does.
+        let raw_rows = if params.is_empty() {
+            self.with_statement_timeout(conn.query(query_text)).await
         } else {
             let prep = prepare_statement(query_text, params, PlaceholderStyle::BareQuestion)?;
             let my_params: Vec<MyVal> = prep.values.iter().map(param_to_my).collect();
-            conn.exec(prep.sql, my_params).await
+            self.with_statement_timeout(conn.exec(prep.sql, my_params))
+                .await
         };
         self.active_conn_id.store(0, Ordering::SeqCst);
-
-        let raw_rows = rows_res.map_err(|e| DbCoreError::Message(e.to_string()))?;
+        let raw_rows: Vec<Row> = raw_rows?;
         let mut fields = Vec::new();
         let mut rows = Vec::with_capacity(raw_rows.len());
         for mut r in raw_rows {
@@ -182,6 +188,28 @@ impl LiveMysql {
             fields,
             affected_rows: Some(conn.affected_rows() as usize),
         }])
+    }
+
+    /// Runs `fut` under the connection's configured statement timeout, if any. On expiry, the
+    /// query is canceled server-side with `KILL QUERY` (the same path as [`Self::cancel_active`])
+    /// and the error is [`DbCoreError::StatementTimeout`]. Unlike
+    /// `SET SESSION MAX_EXECUTION_TIME`, this bounds every statement, not only `SELECT`.
+    async fn with_statement_timeout<T>(
+        &self,
+        fut: impl Future<Output = Result<T, mysql_async::Error>>,
+    ) -> Result<T, DbCoreError> {
+        match self.timeout_ms {
+            Some(ms) => match tokio::time::timeout(Duration::from_millis(ms), fut).await {
+                Ok(res) => res.map_err(|e| DbCoreError::Message(e.to_string())),
+                Err(_elapsed) => {
+                    let _ = self.cancel_active().await;
+                    Err(DbCoreError::StatementTimeout(format!(
+                        "it ran longer than the {ms}ms statement timeout set for this connection"
+                    )))
+                }
+            },
+            None => fut.await.map_err(|e| DbCoreError::Message(e.to_string())),
+        }
     }
 
     /// Cancels the currently running query via `KILL QUERY <conn_id>`.

@@ -92,17 +92,7 @@ pub fn format_sql_literal(val: &Value) -> String {
         Value::Null => "NULL".to_string(),
         Value::Bool(b) => if *b { "TRUE" } else { "FALSE" }.to_string(),
         Value::Number(n) => n.to_string(),
-        Value::String(s) => {
-            if let Ok(n) = s.parse::<i64>() {
-                return n.to_string();
-            }
-            if let Ok(f) = s.parse::<f64>() {
-                if f.is_finite() {
-                    return f.to_string();
-                }
-            }
-            format!("'{}'", s.replace('\'', "''"))
-        }
+        Value::String(s) => format!("'{}'", s.replace('\'', "''")),
         other => format!("'{}'", other.to_string().replace('\'', "''")),
     }
 }

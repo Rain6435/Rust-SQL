@@ -64,7 +64,7 @@ tiberius = { version = "0.13", default-features = false, features = ["tds73", "r
 tokio-util = { version = "0.7", features = ["compat"] }
 scylla = { version = "1.10", default-features = false, features = ["rustls-023"] }
 rpassword = "7"
-sqlparser = "0.64.0"
+sqlparser = { version = "0.64.0", features = ["visitor"] }
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 jsonwebtoken = "9"
 

@@ -171,6 +171,72 @@ fn read_only_allows_recognized_reads() {
 }
 
 #[test]
+fn unrecognized_statements_fail_closed() {
+    use SqlDialect::*;
+    // ATTACH/DETACH DATABASE and VACUUM INTO are not explicitly classified; they must fall
+    // back to the same fail-closed treatment as an unparseable statement, not be treated as
+    // an ordinary Safe write. This closes the SQLite privilege-escalation path where a
+    // non-admin user attaches the app's own database and writes to it directly.
+    assert_blocked(Sqlite, "ATTACH DATABASE '/tmp/app.db' AS a");
+    assert_blocked(Sqlite, "VACUUM INTO '/tmp/copy.db'");
+    assert_eq!(
+        risk(
+            "ATTACH DATABASE '/tmp/app.db' AS a; UPDATE a.users SET is_admin = 1",
+            false
+        ),
+        RiskLevel::Critical
+    );
+}
+
+#[test]
+fn explain_analyze_with_parenthesized_options_executes_the_statement() {
+    use SqlDialect::*;
+    // Postgres's `EXPLAIN (ANALYZE, ...)` syntax sets `options`, not the legacy `analyze`
+    // flag; it must be treated the same as the legacy `EXPLAIN ANALYZE ...` form, since both
+    // actually run the inner statement.
+    assert_blocked(PostgreSql, "EXPLAIN (ANALYZE) DELETE FROM t");
+    assert_blocked(PostgreSql, "EXPLAIN (ANALYZE, BUFFERS) DELETE FROM t");
+    assert_allowed(PostgreSql, "EXPLAIN (VERBOSE) SELECT 1");
+    assert_allowed(PostgreSql, "EXPLAIN (ANALYZE) SELECT 1");
+}
+
+#[test]
+fn set_config_read_only_toggle_is_critical() {
+    use SqlDialect::*;
+    // `set_config('default_transaction_read_only', 'off', false)` is an ordinary function
+    // call inside a SELECT, so it must be specifically recognized: otherwise a single
+    // statement can silently turn Read-Only mode off for the rest of the session.
+    assert_blocked(
+        PostgreSql,
+        "SELECT set_config('default_transaction_read_only', 'off', false)",
+    );
+    assert_blocked(
+        PostgreSql,
+        "SELECT pg_catalog.set_config('default_transaction_read_only', 'off', false)",
+    );
+    // A set_config call touching an unrelated setting is not a bypass.
+    assert_allowed(
+        PostgreSql,
+        "SELECT set_config('search_path', 'public', false)",
+    );
+}
+
+#[test]
+fn mysql_version_comments_and_hash_comments_are_not_invisible() {
+    use SqlDialect::*;
+    // `/*! ... */` is a MySQL/MariaDB "version comment": the server always executes what's
+    // inside it. It must not be treated as an ordinary comment and skipped by the analyzer.
+    assert_blocked(MySql, "SELECT 1; /*!50000 DROP TABLE t */");
+    assert_eq!(
+        risk("SELECT 1; /*!50000 DROP TABLE t */", false),
+        RiskLevel::Critical
+    );
+    // `#` starts a line comment in MySQL/MariaDB; a statement hidden after it on the same
+    // line is still live SQL on the next line, not swallowed.
+    assert_blocked(MySql, "SELECT 1 # comment\n; DROP TABLE t");
+}
+
+#[test]
 fn analysis_keeps_statement_spans_and_dialect() {
     let sql = "SELECT 1;\nDELETE FROM t";
     let a = analyze_script(sql, SqlDialect::Sqlite, false);

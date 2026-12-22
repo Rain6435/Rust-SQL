@@ -1,5 +1,6 @@
 //! Native SQLite database adapter powered by `rusqlite`.
 
+mod attach_guard;
 pub mod connection;
 pub mod ddl;
 pub mod executor;
