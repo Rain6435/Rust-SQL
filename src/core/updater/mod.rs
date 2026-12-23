@@ -23,14 +23,10 @@ const GITHUB_LATEST_RELEASE_URL: &str =
     "https://api.github.com/repos/Rain6435/Rust-SQL/releases/latest";
 
 /// Standard-base64-encoded 32-byte Ed25519 public key that signs each release's
-/// `SHA256SUMS.txt`. The matching private key is held offline by the maintainer and is never
-/// checked into this repository; see `.github/workflows/release.yml` for how it's used in CI.
-///
-/// TODO(maintainer): replace this placeholder with the real public key before relying on this
-/// check in production. Until it is replaced, every signature verification will fail closed
-/// (self-update will refuse to apply any release, since no real release is signed by a key
-/// matching this placeholder).
-const RELEASE_SIGNING_PUBLIC_KEY_B64: &str = "REPLACE_WITH_REAL_ED25519_PUBLIC_KEY_BASE64";
+/// `SHA256SUMS.txt`. The matching private key is held only as the
+/// `RELEASE_ED25519_PRIVATE_KEY_B64` GitHub Actions secret and is never checked into this
+/// repository; see `.github/workflows/release.yml` for how it's used in CI.
+const RELEASE_SIGNING_PUBLIC_KEY_B64: &str = "PzTeP3rr++EqR1dAgHvIokcWBB9165gx999vOm/xS8I=";
 
 fn build_http_client() -> Result<reqwest::Client, String> {
     reqwest::Client::builder()
