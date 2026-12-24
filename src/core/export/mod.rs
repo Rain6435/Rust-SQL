@@ -194,4 +194,16 @@ mod tests {
             "INSERT INTO \"users\" (\"bio\", \"id\", \"name\") VALUES (NULL, 1, 'Alice');\n"
         );
     }
+
+    #[test]
+    fn sql_insert_quotes_all_digit_strings_instead_of_dropping_leading_zeros() {
+        let mut row = Map::new();
+        row.insert("zip".to_string(), Value::from("00107"));
+        row.insert("count".to_string(), Value::from(7));
+        let sql_out = stringify_result_to_sql_insert(&[row], "t", "postgresql").unwrap();
+        assert_eq!(
+            sql_out,
+            "INSERT INTO \"t\" (\"count\", \"zip\") VALUES (7, '00107');\n"
+        );
+    }
 }

@@ -134,6 +134,26 @@ jobs:
           cat *.sha256 > SHA256SUMS.txt
           cat SHA256SUMS.txt
 
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Cargo artifacts
+        uses: Swatinem/rust-cache@v2
+
+      - name: Build the release-signing tool
+        run: cargo build --release --locked --features signing --bin sign-release
+
+      - name: Sign SHA256SUMS.txt
+        env:
+          RELEASE_ED25519_PRIVATE_KEY_B64: ${{ secrets.RELEASE_ED25519_PRIVATE_KEY_B64 }}
+        run: |
+          if [ -z "$RELEASE_ED25519_PRIVATE_KEY_B64" ]; then
+            echo "::error::RELEASE_ED25519_PRIVATE_KEY_B64 secret is not set. Refusing to publish an unsigned release." >&2
+            exit 1
+          fi
+          ./target/release/sign-release artifacts/SHA256SUMS.txt artifacts/SHA256SUMS.txt.sig
+          cat artifacts/SHA256SUMS.txt.sig
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v3
         with:
@@ -144,3 +164,4 @@ jobs:
             artifacts/*.tar.gz
             artifacts/*.zip
             artifacts/SHA256SUMS.txt
+            artifacts/SHA256SUMS.txt.sig

@@ -4,6 +4,7 @@
 //! rejects writes. An in-memory database cannot be reopened without losing its contents, so it
 //! uses `PRAGMA query_only = ON` instead.
 
+use crate::adapters::sqlite::attach_guard::reject_attach_on_app_state;
 use crate::adapters::sqlite::execute_sqlite_statement_with_params;
 use crate::adapters::sqlite::timeout::{apply_busy_timeout, run_with_timeout};
 use crate::adapters::sqlite::{map_sqlite_err, SqliteAdapter};
@@ -73,6 +74,7 @@ impl SqliteAdapter {
             statements
                 .into_iter()
                 .map(|s| {
+                    reject_attach_on_app_state(&s.text)?;
                     run_with_timeout(conn, limit, |c| {
                         execute_sqlite_statement_with_params(
                             c,

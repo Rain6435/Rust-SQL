@@ -16,6 +16,14 @@ path = "src/lib.rs"
 name = "Rust-SQL"
 path = "src/main.rs"
 
+[[bin]]
+name = "sign-release"
+path = "src/bin/sign_release.rs"
+required-features = ["signing"]
+
+[features]
+signing = []
+
 [dependencies]
 serde = { version = "1.0", features = ["derive", "rc"] }
 serde_json = "1.0"
@@ -50,6 +58,7 @@ tar = "0.4"
 zip = { version = "9.6", default-features = false, features = ["deflate"] }
 self-replace = "1.5"
 tempfile = "3.12"
+ed25519-dalek = "3.0"
 russh = { version = "0.66", default-features = false, features = ["ring", "flate2", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "kex-mlkem", "kex-mlkem-nistp", "key-ecdsa", "key-mldsa", "key-rsa", "key-encryption", "hash-sha1"] }
 zeroize = "1"
 time = { version = "0.3.55", features = ["serde", "formatting", "parsing"] }
@@ -64,7 +73,7 @@ tiberius = { version = "0.13", default-features = false, features = ["tds73", "r
 tokio-util = { version = "0.7", features = ["compat"] }
 scylla = { version = "1.10", default-features = false, features = ["rustls-023"] }
 rpassword = "7"
-sqlparser = "0.64.0"
+sqlparser = { version = "0.64.0", features = ["visitor"] }
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
 jsonwebtoken = "9"
 

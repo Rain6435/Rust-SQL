@@ -1,5 +1,16 @@
 //! Lexer-based SQL script splitter handling quotes, dollar-quoting, comments, and `BEGIN ... END` blocks.
 
+/// Length of a MySQL/MariaDB version-comment opener (`/*!` or `/*!NNNNN`) starting at `s`, if
+/// `s` starts with one. `/*! ... */` is not an ordinary comment: MySQL and MariaDB always
+/// execute what is inside it, so it must be scanned as live SQL, not skipped as a comment.
+fn version_comment_opener_len(s: &[u8]) -> Option<usize> {
+    if !s.starts_with(b"/*!") {
+        return None;
+    }
+    let digits = s[3..].iter().take_while(|b| b.is_ascii_digit()).count();
+    Some(3 + digits)
+}
+
 /// Splits `sql` into `(start_byte, end_byte, slice)` statement spans terminated by top-level semicolons.
 pub fn split_sql_statements(sql: &str) -> Vec<(usize, usize, &str)> {
     let bytes = sql.as_bytes();
@@ -99,6 +110,18 @@ pub fn split_sql_statements(sql: &str) -> Vec<(usize, usize, &str)> {
         if c == b'-' && next == Some(b'-') {
             in_line_comment = true;
             i += 2;
+            continue;
+        }
+        if c == b'#' {
+            in_line_comment = true;
+            i += 1;
+            continue;
+        }
+        if let Some(opener_len) = version_comment_opener_len(&bytes[i..]) {
+            // Not a comment to skip: MySQL/MariaDB execute what's inside. Skip only the
+            // opening marker and keep scanning its contents (and the closing `*/`, which is
+            // harmless to the scanner) as ordinary SQL.
+            i += opener_len;
             continue;
         }
         if c == b'/' && next == Some(b'*') {
@@ -213,11 +236,16 @@ pub fn strip_comments(sql: &str) -> String {
             None
         };
         if !in_single && !in_double {
-            if c == b'-' && next == Some(b'-') {
-                i += 2;
+            if (c == b'-' && next == Some(b'-')) || c == b'#' {
+                i += if c == b'#' { 1 } else { 2 };
                 while i < len && bytes[i] != b'\n' {
                     i += 1;
                 }
+                continue;
+            }
+            if let Some(opener_len) = version_comment_opener_len(&bytes[i..]) {
+                // Live code, not a comment: drop only the marker bytes, keep the content.
+                i += opener_len;
                 continue;
             }
             if c == b'/' && next == Some(b'*') {

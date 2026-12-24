@@ -16,6 +16,7 @@
 mod ast;
 mod dialect;
 mod pragma;
+mod session_toggle;
 #[cfg(test)]
 mod tests;
 

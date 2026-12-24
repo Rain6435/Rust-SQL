@@ -78,3 +78,32 @@ async fn postgres_statement_timeout_is_set_on_the_session_and_enforced() {
     let ok = conn.execute_query("SELECT 1 AS one").await.unwrap();
     assert_eq!(ok[0].rows[0]["one"], "1");
 }
+
+#[tokio::test]
+async fn mysql_statement_timeout_enforces_non_select_statements_too() {
+    // `SET SESSION MAX_EXECUTION_TIME` (what this connection also sets) only bounds a
+    // top-level `SELECT`; a non-`SELECT` statement like `DO ...` is completely unbounded by
+    // it, so only this crate's own `tokio::time::timeout`-based enforcement can stop it. (Using
+    // `SELECT SLEEP(n)` here instead would be misleading: `SELECT` IS bounded by
+    // `MAX_EXECUTION_TIME`, and on real MySQL an interrupted `SLEEP()` returns `1` and lets the
+    // `SELECT` complete successfully rather than erroring, which races against and can mask
+    // this crate's own enforcement.)
+    let Some(mut srv) = live_env::live_server_from_env("mysql", "MYSQL", 3306) else {
+        return;
+    };
+    srv.statement_timeout_secs = Some(1);
+    let mut session = create_server(srv.clone()).unwrap();
+    let conn = session.create_connection(srv.database.as_deref());
+    conn.connect().await.expect("live connect");
+
+    let started = Instant::now();
+    let err = conn
+        .execute_query("DO SLEEP(5)")
+        .await
+        .expect_err("a 5s SLEEP must not complete under a 1s statement timeout");
+    assert!(matches!(err, DbCoreError::StatementTimeout(_)), "{err}");
+    assert!(started.elapsed() < Duration::from_secs(4));
+
+    let ok = conn.execute_query("SELECT 1 AS one").await.unwrap();
+    assert_eq!(ok[0].rows[0]["one"], "1");
+}
