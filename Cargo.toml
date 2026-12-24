@@ -75,7 +75,7 @@ scylla = { version = "1.10", default-features = false, features = ["rustls-023"]
 rpassword = "7"
 sqlparser = { version = "0.64.0", features = ["visitor"] }
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
-jsonwebtoken = "9"
+jsonwebtoken = "12"
 
 [dev-dependencies]
 futures = "0.3"
