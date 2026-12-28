@@ -3,8 +3,22 @@ name: CI
 on:
   push:
     branches: [main, master]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/FUNDING.yml'
   pull_request:
     branches: [main, master]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - 'LICENSE'
+      - '.github/ISSUE_TEMPLATE/**'
+      - '.github/FUNDING.yml'
+  schedule:
+    - cron: '0 4 * * 1'
   workflow_dispatch:
 
 concurrency:
@@ -71,7 +85,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # Pull requests (incl. Dependabot) test on Linux only; macOS/Windows
+        # (10x/2x billing multipliers) run on main pushes, weekly, and manual runs.
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest"]' || '["ubuntu-latest","macos-latest","windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     steps:
       - name: Checkout repository
@@ -107,16 +123,16 @@ jobs:
       - name: Smoke test CLI modes
         shell: bash
         run: |
-          cargo run -- --version
-          cargo run -- --help
-          cargo run -- --emulate --uri "mysql://root@localhost:3306/rust_sql" --erd
-          if cargo run -- --uri "mysql://root@localhost:3306/rust_sql" --erd; then
+          cargo run --quiet -- --version
+          cargo run --quiet -- --help
+          cargo run --quiet -- --emulate --uri "mysql://root@localhost:3306/rust_sql" --erd
+          if cargo run --quiet -- --uri "mysql://root@localhost:3306/rust_sql" --erd; then
             echo "MySQL without --emulate must fail: no live driver exists"; exit 1
           fi
-          if cargo run -- --uri "postgres://localhost:5432/rust_sql" --erd; then
+          if cargo run --quiet -- --uri "postgres://localhost:5432/rust_sql" --erd; then
             echo "PostgreSQL with no server running must fail, not fall back to emulation"; exit 1
           fi
-          cargo run -- -e "CREATE TABLE ci_test (id INT, label TEXT); INSERT INTO ci_test VALUES (1, 'ok'); SELECT * FROM ci_test;" --format markdown
+          cargo run --quiet -- -e "CREATE TABLE ci_test (id INT, label TEXT); INSERT INTO ci_test VALUES (1, 'ok'); SELECT * FROM ci_test;" --format markdown
 
   live-postgres:
     name: Live PostgreSQL Tests
