@@ -42,7 +42,7 @@ url = "2.5"
 dirs = "7.0"
 log = "0.4"
 env_logger = "0.11"
-rusqlite = { version = "0.43", features = ["bundled", "column_decltype"] }
+rusqlite = { version = "0.44", features = ["bundled", "column_decltype"] }
 tokio-postgres = { version = "0.7", features = ["with-time-0_3", "with-serde_json-1", "with-uuid-1"] }
 bytes = "1"
 ratatui = "0.30"
@@ -59,7 +59,7 @@ zip = { version = "9.6", default-features = false, features = ["deflate"] }
 self-replace = "1.5"
 tempfile = "3.12"
 ed25519-dalek = "3.0"
-russh = { version = "0.66", default-features = false, features = ["ring", "flate2", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "kex-mlkem", "kex-mlkem-nistp", "key-ecdsa", "key-mldsa", "key-rsa", "key-encryption", "hash-sha1"] }
+russh = { version = "0.67", default-features = false, features = ["ring", "flate2", "cipher-aes-cbc", "cipher-aes-ctr", "cipher-aes-gcm", "kex-dh", "kex-ecdh", "kex-mlkem", "kex-mlkem-nistp", "key-ecdsa", "key-mldsa", "key-rsa", "key-encryption", "hash-sha1"] }
 zeroize = "1"
 time = { version = "0.3.55", features = ["serde", "formatting", "parsing"] }
 argon2 = "0.6"
@@ -72,10 +72,10 @@ mysql_async = { version = "0.37", default-features = false, features = ["default
 tiberius = { version = "0.13", default-features = false, features = ["tds73", "rustls"] }
 tokio-util = { version = "0.7", features = ["compat"] }
 scylla = { version = "1.10", default-features = false, features = ["rustls-023"] }
-rpassword = "7"
+rpassword = "8"
 sqlparser = { version = "0.64.0", features = ["visitor"] }
 rfd = { version = "0.18", default-features = false, features = ["xdg-portal"] }
-jsonwebtoken = "9"
+jsonwebtoken = "12"
 
 [dev-dependencies]
 futures = "0.3"
